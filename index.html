@@ -1,0 +1,2509 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>WordQuest 单词试炼</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/sql.js@1.8.0/dist/sql-wasm.js"></script>
+<style>
+:root {
+  --bg: #070b10;
+  --bg2: #0b1119;
+  --panel: rgba(12, 18, 27, .92);
+  --panel2: rgba(18, 26, 38, .88);
+  --cyan: #00f0ff;
+  --cyan-soft: rgba(0, 240, 255, .18);
+  --red: #ff3b4e;
+  --amber: #f59e0b;
+  --green: #10b981;
+  --purple: #a855f7;
+  --text: #e6f4ff;
+  --muted: #7f9bb5;
+  --line: rgba(0, 240, 255, .28);
+  --line-red: rgba(255, 59, 78, .45);
+  --cut: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: "Rajdhani", "JetBrains Mono", "SF Mono", ui-monospace, "PingFang SC", "Microsoft YaHei", monospace, sans-serif;
+  color: var(--text);
+  background:
+    radial-gradient(circle at 15% 10%, rgba(0, 240, 255, .10), transparent 34%),
+    radial-gradient(circle at 85% 20%, rgba(255, 59, 78, .10), transparent 32%),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 1px, transparent 1px 4px),
+    linear-gradient(160deg, #05080d 0%, #09111a 50%, #070b10 100%);
+  min-height: 100vh;
+}
+.app { max-width: 920px; margin: 0 auto; padding: 24px 16px 72px; }
+h1, h2, h3 { letter-spacing: .8px; }
+h1 { font-size: 28px; margin: 0 0 6px; color: #fff; text-shadow: 0 0 12px rgba(0,240,255,.55), 0 0 28px rgba(255,59,78,.22); }
+h2 { font-size: 20px; margin: 24px 0 12px; color: var(--cyan); border-left: 3px solid var(--red); padding-left: 10px; }
+h3 { font-size: 16px; margin: 0 0 8px; color: #f8fbff; }
+.sub { color: var(--muted); font-size: 14px; margin-bottom: 20px; }
+.card {
+  position: relative;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--cyan);
+  clip-path: var(--cut);
+  padding: 18px 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 0 0 1px rgba(0,240,255,.06) inset, 0 8px 26px rgba(0,0,0,.45);
+}
+.card::before {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(120deg, rgba(0,240,255,.06), transparent 35%, rgba(255,59,78,.05));
+  pointer-events: none;
+}
+.rank-card {
+  border-left-color: var(--red);
+  background: linear-gradient(135deg, rgba(18,25,38,.96), rgba(8,13,20,.96));
+}
+.rank-card .rank-progress {
+  height: 10px; background: rgba(255,255,255,.08);
+  border: 1px solid rgba(0,240,255,.25);
+  overflow: hidden; margin-top: 12px;
+}
+.rank-card .rank-progress > div {
+  height: 100%;
+  background: linear-gradient(90deg, var(--cyan), #7c3aed, var(--red));
+  box-shadow: 0 0 12px rgba(0,240,255,.65);
+  transition: width .3s;
+}
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+button {
+  cursor: pointer; border: 1px solid var(--cyan); border-radius: 0;
+  padding: 10px 16px; font-size: 14px; font-weight: 600; letter-spacing: .6px;
+  background: rgba(0,240,255,.12); color: var(--cyan);
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+  transition: .15s;
+  font-family: inherit;
+}
+button:hover { background: var(--cyan); color: #001018; box-shadow: 0 0 18px rgba(0,240,255,.45); }
+button:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; }
+button.ghost {
+  background: rgba(255,255,255,.04); color: var(--muted); border-color: rgba(255,255,255,.18);
+}
+button.ghost:hover { color: var(--cyan); border-color: var(--cyan); background: rgba(0,240,255,.10); box-shadow: none; }
+button.small { padding: 6px 10px; font-size: 12px; }
+button.ok { background: rgba(16,185,129,.18); border-color: var(--green); color: #6ee7b7; }
+button.ok:hover { background: var(--green); color: #03140f; box-shadow: 0 0 16px rgba(16,185,129,.5); }
+button.magic { background: rgba(255,59,78,.16); border-color: var(--red); color: #ff8b96; }
+button.magic:hover { background: var(--red); color: #fff; box-shadow: 0 0 16px rgba(255,59,78,.5); }
+button.danger { background: rgba(255,59,78,.2); border-color: var(--red); color: #ff8b96; }
+
+input[type=text], input[type=password], textarea, select {
+  font: inherit; padding: 9px 11px; width: 100%;
+  border: 1px solid rgba(0,240,255,.25); border-radius: 0;
+  background: rgba(5,10,16,.88); color: var(--text);
+  font-family: inherit;
+}
+input:focus, textarea:focus, select:focus {
+  outline: none; border-color: var(--cyan); box-shadow: 0 0 0 2px rgba(0,240,255,.12);
+}
+textarea { resize: vertical; min-height: 90px; }
+
+.opt {
+  display: block; width: 100%; text-align: left;
+  background: rgba(255,255,255,.035); color: var(--text);
+  border: 1px solid rgba(255,255,255,.14); margin-bottom: 8px; padding: 10px 14px;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+}
+.opt:hover { background: rgba(0,240,255,.10); border-color: var(--cyan); }
+.opt.sel { border-color: var(--cyan); background: rgba(0,240,255,.16); box-shadow: inset 0 0 12px rgba(0,240,255,.18); }
+.opt.correct { border-color: var(--green); background: rgba(16,185,129,.16); }
+.opt.wrong { border-color: var(--red); background: rgba(255,59,78,.14); }
+.hl { background: rgba(255,59,78,.35); color: #fff; border-bottom: 1px solid var(--red); padding: 0 2px; }
+.sent { line-height: 2.7; font-size: 16px; color: #d8eaf8; }
+.sent.playing { background: rgba(0,240,255,.07); border-left: 2px solid var(--cyan); padding-left: 10px; }
+.muted { color: var(--muted); font-size: 13px; }
+.tag {
+  display: inline-block; background: rgba(0,240,255,.10); color: var(--cyan);
+  border: 1px solid rgba(0,240,255,.35); border-radius: 2px;
+  padding: 1px 8px; font-size: 11px; margin-left: 6px; letter-spacing: .5px;
+}
+.tag.green { background: rgba(16,185,129,.12); color: #6ee7b7; border-color: rgba(16,185,129,.45); }
+.tag.red { background: rgba(255,59,78,.14); color: #ff8b96; border-color: var(--line-red); }
+.tag.gray { background: rgba(255,255,255,.06); color: var(--muted); border-color: rgba(255,255,255,.18); }
+.tag.blue { background: rgba(59,130,246,.15); color: #93c5fd; border-color: rgba(59,130,246,.45); }
+.mono { font-family: ui-monospace, monospace; }
+.progress {
+  height: 9px; background: rgba(255,255,255,.07);
+  border: 1px solid rgba(0,240,255,.22); overflow: hidden; margin: 8px 0 16px;
+}
+.progress > div {
+  height: 100%; background: linear-gradient(90deg, var(--cyan), #3b82f6);
+  box-shadow: 0 0 12px rgba(0,240,255,.55); transition: width .25s;
+}
+.word-item {
+  border: 1px solid rgba(0,240,255,.2); border-left: 2px solid var(--red);
+  background: var(--panel2); padding: 14px; margin-bottom: 12px;
+}
+.token { cursor: pointer; padding: 1px 3px; border: 1px solid transparent; }
+.token:hover { background: rgba(0,240,255,.12); border-color: rgba(0,240,255,.35); }
+.token.picked { background: rgba(255,59,78,.18); border-color: var(--red); color: #fff; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.defbox {
+  background: rgba(0,240,255,.06); border: 1px solid rgba(0,240,255,.28);
+  padding: 12px 14px; margin-top: 10px;
+}
+.defbox .label { font-size: 12px; color: var(--cyan); margin-bottom: 4px; letter-spacing: .6px; }
+.wq-token { padding: 1px 4px; background: rgba(255,59,78,.30); border-bottom: 1px solid var(--red); cursor: pointer; color: #fff; }
+.wq-token:hover { background: rgba(255,59,78,.48); }
+.wq-token.passed { background: rgba(16,185,129,.28); border-bottom-color: var(--green); color: #d1fae5; }
+.wq-token.abandoned { background: rgba(255,255,255,.06); color: #64748b; cursor: default; text-decoration: line-through; border-bottom-color: transparent; }
+.letter-row { display: inline-flex; gap: 3px; vertical-align: baseline; margin: 0 4px; }
+input[type=text].letter-input {
+  width: 12px; min-width: 0; max-width: 12px; height: 1.35em;
+  padding: 0; margin: 0; border: none; border-bottom: 2px solid rgba(0,240,255,.45); border-radius: 0;
+  background: transparent; font-family: ui-monospace, monospace;
+  font-size: 16px; color: var(--cyan); text-align: center; outline: none;
+  line-height: 1; caret-color: var(--red); transition: border-bottom-color .2s, color .2s;
+}
+input[type=text].letter-input:focus { border-bottom-color: var(--cyan); box-shadow: 0 4px 8px -6px var(--cyan); }
+input[type=text].letter-input.ok { color: #34d399; border-bottom-color: var(--green); }
+input[type=text].letter-input.err { color: #ff6b7a; border-bottom-color: var(--red); }
+.listening {
+  background: rgba(245,158,11,.12); border: 1px solid rgba(245,158,11,.5);
+  padding: 8px 12px; color: #fcd34d; font-size: 14px; margin-top: 8px;
+}
+.listening-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.listen-progress {
+  height: 6px; margin-top: 8px; background: rgba(255,255,255,.08);
+  border: 1px solid rgba(245,158,11,.45); overflow: hidden;
+}
+.listen-progress > div {
+  height: 100%; background: linear-gradient(90deg, #f59e0b, #ff3b4e);
+  box-shadow: 0 0 10px rgba(245,158,11,.6); transition: width .1s linear;
+}
+.help-text { font-size: 12px; color: var(--muted); margin-top: 4px; margin-bottom: 12px; }
+.dict-panel {
+  border: 1px solid rgba(0,240,255,.25); background: rgba(5,10,16,.92);
+  margin-top: 8px; overflow: hidden;
+}
+.dict-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+.dict-section { padding: 10px; border-right: 1px solid rgba(0,240,255,.14); max-height: 260px; overflow-y: auto; }
+.dict-section:last-child { border-right: none; }
+.dict-section-title {
+  font-size: 12px; font-weight: 600; color: var(--cyan);
+  margin-bottom: 8px; background: rgba(0,240,255,.08); padding: 4px 8px;
+  border-left: 2px solid var(--cyan);
+}
+.pos-group { margin-bottom: 10px; }
+.pos-badge {
+  display: inline-block; background: rgba(255,59,78,.16); color: #ff8b96;
+  border: 1px solid rgba(255,59,78,.4);
+  font-size: 11px; font-weight: 600; padding: 1px 6px; margin-bottom: 4px;
+}
+.dict-item { padding: 6px 8px; cursor: pointer; font-size: 13px; line-height: 1.5; white-space: pre-wrap; color: #cfe3f5; }
+.dict-item:hover { background: rgba(0,240,255,.10); color: #fff; }
+.dict-empty { padding: 8px; color: var(--muted); font-size: 13px; }
+.ai-card { border-left-color: var(--purple); background: rgba(20,15,32,.9); }
+.ai-error { color: #ff8b96; font-size: 13px; margin-top: 6px; white-space: pre-wrap; }
+
+/* 赛博段位徽章 */
+.tier-badge, .tier-badge-lg {
+  position: relative; display: inline-flex; align-items: center; gap: 8px;
+  color: var(--tier-color, var(--cyan));
+  background: linear-gradient(135deg, rgba(0, 240, 255, .08), rgba(5, 10, 16, .92) 48%, rgba(255, 59, 78, .08));
+  border: 1px solid var(--tier-color, var(--cyan));
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+  box-shadow: 0 0 12px -2px var(--tier-color, var(--cyan)), inset 0 0 12px rgba(0, 0, 0, .55);
+  text-shadow: 0 0 8px var(--tier-color, var(--cyan));
+  font-weight: 700; letter-spacing: 1.2px;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, "PingFang SC", monospace;
+  overflow: hidden;
+}
+.tier-badge::after, .tier-badge-lg::after {
+  content: ""; position: absolute; inset: 0;
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,.04) 0 1px, transparent 1px 3px);
+  pointer-events: none;
+}
+.tier-div {
+  padding: 1px 5px; background: var(--tier-color); color: #05080d;
+  font-size: .72em; font-weight: 800; text-shadow: none;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%);
+}
+.tier-badge { padding: 4px 12px 4px 10px; font-size: 13px; }
+.tier-badge-lg { padding: 8px 18px 8px 14px; font-size: 22px; gap: 10px; }
+.tier-icon {
+  width: 22px; height: 22px; flex: none;
+  color: var(--tier-color, var(--cyan));
+  filter: drop-shadow(0 0 6px var(--tier-color, var(--cyan)));
+}
+.tier-badge-lg .tier-icon {
+  width: 34px; height: 34px;
+  filter: drop-shadow(0 0 10px var(--tier-color, var(--cyan)));
+}
+.tier-name { font-weight: 800; }
+.tier-wordcount { min-width: 34px; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* 头像 HUD */
+.avatar-slot {
+  position: relative;
+  width: 68px; height: 68px; flex: none;
+  border: 2px solid var(--cyan);
+  background: radial-gradient(circle at 30% 30%, rgba(0,240,255,.25), rgba(5,10,16,.95));
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  display: flex; align-items: center; justify-content: center;
+  color: var(--cyan); font-weight: 700; font-size: 12px; letter-spacing: 1px;
+  box-shadow: 0 0 18px rgba(0,240,255,.25);
+  overflow: hidden; cursor: pointer;
+}
+.avatar-slot.sm { width: 44px; height: 44px; font-size: 11px; border-width: 1px; }
+.avatar-slot img { width: 100%; height: 100%; object-fit: cover; }
+.avatar-slot:hover::after {
+  content: "更换"; position: absolute; inset: 0;
+  background: rgba(0,0,0,.65); color: var(--cyan);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; letter-spacing: 1px;
+}
+
+/* 顶部用户栏 */
+.topbar {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 12px; margin-bottom: 18px; padding: 10px 14px;
+  background: rgba(8, 13, 20, .88);
+  border: 1px solid var(--line);
+  clip-path: var(--cut);
+}
+.auth-box { max-width: 440px; margin: 8vh auto 0; }
+.tab-row { display: flex; gap: 8px; margin-bottom: 16px; }
+.tab-row button { flex: 1; }
+.tab-row button.active { background: var(--cyan); color: #001018; box-shadow: 0 0 16px rgba(0,240,255,.4); }
+
+/* 排行榜 */
+.rank-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 14px; margin-bottom: 8px;
+  background: rgba(255,255,255,.03);
+  border: 1px solid rgba(0,240,255,.15);
+  border-left: 2px solid var(--cyan);
+}
+.rank-row.me { border-left-color: var(--red); background: rgba(255,59,78,.07); }
+.rank-num { width: 28px; font-weight: 800; color: var(--cyan); font-size: 16px; }
+.rank-row.top1 .rank-num { color: #ffb800; text-shadow: 0 0 8px #ffb800; }
+.rank-row.top2 .rank-num { color: #cbd5e1; }
+.rank-row.top3 .rank-num { color: #ff7a45; }
+
+@media (max-width: 620px) {
+  .grid2 { grid-template-columns: 1fr; }
+  input[type=text].letter-input { width: 10px; max-width: 10px; font-size: 15px; }
+  .dict-columns { grid-template-columns: 1fr; }
+  .dict-section { border-right: none; border-bottom: 1px solid rgba(0,240,255,.14); }
+}
+/* 赛博提示与确认框 */
+.cyber-toast {
+  position: fixed; left: 50%; top: 24px; transform: translateX(-50%);
+  z-index: 9999; max-width: min(88vw, 520px);
+  padding: 12px 18px; color: var(--text);
+  background: rgba(8, 13, 20, .96);
+  border: 1px solid var(--cyan);
+  border-left: 3px solid var(--red);
+  clip-path: var(--cut);
+  box-shadow: 0 0 18px rgba(0,240,255,.35);
+  font-size: 14px; line-height: 1.5; cursor: pointer;
+  animation: cyberIn .18s ease-out;
+}
+.cyber-modal-mask {
+  position: fixed; inset: 0; z-index: 10000;
+  background: rgba(0, 0, 0, .72);
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+}
+.cyber-modal {
+  width: min(92vw, 440px);
+  padding: 20px; background: rgba(8, 13, 20, .98);
+  border: 1px solid var(--cyan); border-left: 3px solid var(--red);
+  clip-path: var(--cut);
+  box-shadow: 0 0 28px rgba(0,240,255,.35);
+}
+.cyber-modal-title {
+  color: var(--cyan); font-weight: 800; letter-spacing: 1px;
+  margin-bottom: 12px; text-transform: uppercase;
+}
+.cyber-modal-msg { color: var(--text); line-height: 1.6; margin-bottom: 18px; white-space: pre-wrap; }
+.cyber-modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+@keyframes cyberIn {
+  from { opacity: 0; transform: translate(-50%, -8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef, useMemo } = React;
+
+/* ---------------- 赛博全局弹窗 ---------------- */
+function showCyberToast(msg) {
+  document.querySelectorAll('.cyber-toast').forEach(el => el.remove());
+  const el = document.createElement('div');
+  el.className = 'cyber-toast';
+  el.textContent = String(msg);
+  el.onclick = () => el.remove();
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 3600);
+}
+window.alert = function (msg) { showCyberToast(msg); };
+
+function cyberConfirm(msg) {
+  return new Promise(resolve => {
+    const mask = document.createElement('div');
+    mask.className = 'cyber-modal-mask';
+    mask.innerHTML = `
+      <div class="cyber-modal">
+        <div class="cyber-modal-title">SYSTEM CONFIRM // 确认</div>
+        <div class="cyber-modal-msg"></div>
+        <div class="cyber-modal-actions">
+          <button class="ghost small" data-act="cancel">取消</button>
+          <button class="small" data-act="ok">确认</button>
+        </div>
+      </div>`;
+    mask.querySelector('.cyber-modal-msg').textContent = String(msg);
+    const close = (val) => { mask.remove(); resolve(val); };
+    mask.querySelector('[data-act="cancel"]').onclick = () => close(false);
+    mask.querySelector('[data-act="ok"]').onclick = () => close(true);
+    mask.onclick = (e) => { if (e.target === mask) close(false); };
+    document.body.appendChild(mask);
+  });
+}
+
+/* ---------------- Supabase 配置 ---------------- */
+const SUPABASE_URL = 'https://tgquoigtzctzftplsxmk.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_2HCJzv4yMcZeHbsusHprlA_y3-Ryyil';
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const PHONE_EMAIL_SUFFIX = '@phone.wordquest.com';
+
+/* ---------------- 内置微型词典（兜底） ---------------- */
+const BUILTIN_DICT = {
+  "similar": { en: ["adj. almost the same as something else", "adj. looking or being almost, but not exactly, the same"], zh: ["adj. 相似的；类似的"] },
+  "except": { en: ["prep. not including a particular person or thing", "conj. used to introduce the only thing that is not included"], zh: ["prep. 除……之外", "conj. 只不过；但是"] },
+  "password": { en: ["n. a secret word or phrase that you use to get into a place or system"], zh: ["n. 密码；口令"] },
+  "security": { en: ["n. protection from danger or crime", "n. the state of being safe from harm"], zh: ["n. 安全；保障；安全措施"] },
+  "random": { en: ["adj. chosen without a plan or pattern", "adj. happening or chosen by chance"], zh: ["adj. 随机的；随意的"] },
+  "username": { en: ["n. a name you use to log in to a computer system"], zh: ["n. 用户名"] },
+  "log out": { en: ["phr. to leave a computer system by ending your session"], zh: ["phr. 退出登录；注销"] },
+  "furniture": { en: ["n. the tables, chairs, beds, etc. in a room"], zh: ["n. 家具"] },
+  "decoration": { en: ["n. something pretty that you put on something to make it look nicer"], zh: ["n. 装饰品；装饰"] },
+  "account": { en: ["n. an arrangement you have with a company or website that lets you use its services", "n. an agreement with a bank to keep your money there"], zh: ["n. 账户；账目", "n. 描述；解释"] }
+};
+const FALLBACK_OPTIONS = ["相同的", "不同的", "简单的", "困难的", "安静的", "快速的", "昂贵的", "便宜的", "安全的", "危险的", "丰富的", "无聊的"];
+
+const CURATED_SENTENCES = {
+  "similar": { sentence: "These two games look similar, but they have different rules.", targetForm: "similar" },
+  "except": { sentence: "Everyone finished the task except Tom, who was still working.", targetForm: "except" },
+  "password": { sentence: "Please keep your password safe and never share it with others.", targetForm: "password" },
+  "security": { sentence: "The website added extra security checks before you log in.", targetForm: "security" },
+  "random": { sentence: "The teacher picked a random student to answer the question.", targetForm: "random" },
+  "username": { sentence: "He typed his username and password to sign in.", targetForm: "username" },
+  "log out": { sentence: "Don't forget to log out when you finish using the public computer.", targetForm: "log out" },
+  "furniture": { sentence: "They bought some new furniture for the living room last weekend.", targetForm: "furniture" },
+  "decoration": { sentence: "She put some bright decorations on the wall for the party.", targetForm: "decorations" },
+  "account": { sentence: "I forgot my account password, so I had to reset it.", targetForm: "account" }
+};
+
+/* ---------------- 词性解析与词典服务 ---------------- */
+const POS_MAP = {
+  n: 'n.', v: 'v.', vt: 'v.', vi: 'v.',
+  a: 'adj.', adj: 'adj.',
+  ad: 'adv.', adv: 'adv.',
+  prep: 'prep.', conj: 'conj.', pron: 'pron.',
+  num: 'num.', art: 'art.', int: 'int.', interj: 'int.',
+  aux: 'aux.', modal: 'aux.',
+  abbr: 'abbr.', pl: 'pl.', phr: 'phr.'
+};
+
+function parsePosEntries(text) {
+  const lines = String(text || '').replace(/\\n/g, '\n').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  const groups = {};
+  for (const line of lines) {
+    let pos = '释义';
+    let content = line;
+    const m = line.match(/^([a-zA-Z]+)\.\s*(.*)$/);
+    if (m) {
+      const rawPos = m[1].toLowerCase();
+      if (POS_MAP[rawPos]) {
+        pos = POS_MAP[rawPos];
+        content = m[2].trim();
+      }
+    }
+    if (!content) content = line;
+    if (!groups[pos]) groups[pos] = [];
+    groups[pos].push(content);
+  }
+  return groups;
+}
+
+function cleanZhDefinition(zh) {
+  return String(zh || '')
+    .replace(/^[a-zA-Z]+\.\s*/, '')
+    .replace(/\[[^\]]+\]/g, '')
+    .replace(/^[（(][^）)]*[）)]\s*/, '')
+    .trim();
+}
+
+function pickShortZh(zhLine) {
+  const cleaned = cleanZhDefinition(zhLine);
+  const first = cleaned.split(/[；;,，、\/]/)[0].trim();
+  return first.slice(0, 12);
+}
+
+let sqlEngine = null;
+let sqlDbInstance = null;
+let dictLoadedInfo = { loaded: false, name: '', count: 0 };
+
+async function ensureSqlEngine() {
+  if (sqlEngine) return sqlEngine;
+  if (typeof window.initSqlJs !== 'function') {
+    throw new Error('sql-wasm.js 未加载成功，请检查网络（unpkg）是否可访问');
+  }
+  sqlEngine = await window.initSqlJs({
+    locateFile: file => `https://unpkg.com/sql.js@1.8.0/dist/${file}`
+  });
+  return sqlEngine;
+}
+
+async function loadDictionaryFromFile(file) {
+  const engine = await ensureSqlEngine();
+  const buf = await file.arrayBuffer();
+  const db = new engine.Database(new Uint8Array(buf));
+  let count = 0;
+  try {
+    const res = db.exec('SELECT COUNT(*) AS c FROM dictionary');
+    if (res && res.length > 0 && res[0].values.length > 0) count = res[0].values[0][0];
+  } catch (e) {
+    db.close();
+    throw new Error('成功读取数据库，但查询 dictionary 表失败。请确认表名为 dictionary，且包含 word / definition / translation / exchange 列。');
+  }
+  sqlDbInstance = db;
+  dictLoadedInfo = { loaded: true, name: file.name, count };
+  return dictLoadedInfo;
+}
+
+function buildCandidateWords(word) {
+  const w = word.toLowerCase().trim();
+  const list = [w];
+  if (w.endsWith('ies')) list.push(w.slice(0, -3) + 'y');
+  if (w.endsWith('es')) list.push(w.slice(0, -2));
+  if (w.endsWith('s')) list.push(w.slice(0, -1));
+  if (w.endsWith('ed')) list.push(w.slice(0, -2));
+  if (w.endsWith('ing')) list.push(w.slice(0, -3));
+  return [...new Set(list)];
+}
+
+function queryDbWord(word) {
+  if (!sqlDbInstance) return null;
+  const candidates = buildCandidateWords(word);
+  for (const cand of candidates) {
+    const stmt = sqlDbInstance.prepare('SELECT word, definition, translation, exchange FROM dictionary WHERE word = ?');
+    stmt.bind([cand]);
+    if (stmt.step()) {
+      const row = stmt.getAsObject();
+      stmt.free();
+      return { ...row, matchedWord: cand };
+    }
+    stmt.free();
+  }
+  return null;
+}
+
+async function lookupDictionary(word) {
+  if (sqlDbInstance) {
+    try {
+      const row = queryDbWord(word);
+      if (!row) return { source: 'empty', enGroups: {}, zhGroups: {}, matchedWord: '', raw: null };
+      return {
+        source: 'dict.db',
+        enGroups: parsePosEntries(row.definition),
+        zhGroups: parsePosEntries(row.translation),
+        matchedWord: row.matchedWord,
+        raw: row
+      };
+    } catch (err) {
+      return { source: 'error', enGroups: {}, zhGroups: {}, error: err.message };
+    }
+  }
+  const key = word.toLowerCase().trim();
+  const fb = BUILTIN_DICT[key] || (key.endsWith('s') ? BUILTIN_DICT[key.slice(0, -1)] : null);
+  if (fb) {
+    return { source: 'builtin', enGroups: parsePosEntries(fb.en.join('\n')), zhGroups: parsePosEntries(fb.zh.join('\n')), matchedWord: key };
+  }
+  return { source: 'builtin', enGroups: {}, zhGroups: {}, matchedWord: key };
+}
+
+/* ---------------- AI 配置与调用 ---------------- */
+const AI_CONFIG_KEY = 'wordquest_ai_config_v1';
+const AI_PRESETS = {
+  deepseek: { label: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', hint: '支持浏览器直连，填 Key 即可用。' },
+  doubao: { label: '豆包（火山方舟）', baseUrl: 'https://ark.cn-beijing.volces.com/api/v3', model: 'doubao-pro-32k', hint: '官方禁止浏览器直连，需要填代理地址；模型可填 Model ID 或 Endpoint ID（ep-xxxx）。' },
+  custom: { label: '自定义（OpenAI 兼容）', baseUrl: '', model: '', hint: '填任意 OpenAI 兼容接口的 Base URL 和模型名。' }
+};
+function loadAiConfig() {
+  try {
+    const raw = localStorage.getItem(AI_CONFIG_KEY);
+    if (raw) return { provider: 'deepseek', apiKey: '', model: '', baseUrl: '', proxyUrl: '', ...JSON.parse(raw) };
+  } catch (e) {}
+  return { provider: 'deepseek', apiKey: '', model: '', baseUrl: '', proxyUrl: '' };
+}
+function saveAiConfig(cfg) { try { localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(cfg)); } catch (e) {} }
+function getAiEffectiveConfig(cfg) {
+  const preset = AI_PRESETS[cfg.provider] || AI_PRESETS.deepseek;
+  return {
+    provider: cfg.provider,
+    apiKey: (cfg.apiKey || '').trim(),
+    baseUrl: (cfg.baseUrl || preset.baseUrl || '').replace(/\/+$/, ''),
+    model: (cfg.model || preset.model || '').trim(),
+    proxyUrl: (cfg.proxyUrl || '').trim()
+  };
+}
+async function callAIForWord(word, articleSentence, aiCfg) {
+  const eff = getAiEffectiveConfig(aiCfg);
+  if (!eff.apiKey) throw new Error('请先在 AI 设置中填写 API Key');
+  if (!eff.baseUrl) throw new Error('Base URL 为空');
+  if (!eff.model) throw new Error('模型名为空');
+  const correctZh = cleanZhDefinition(word.quiz.options[word.quiz.correctIndex] || '');
+  const prompt = `You are helping an English teacher build vocabulary quiz items for Chinese students.
+Word: ${word.lemma}
+Article sentence: ${articleSentence || '(not provided)'}
+English definition (teacher selected): ${word.englishDefinition || '(not provided)'}
+Chinese correct option (teacher selected): ${correctZh || '(not provided)'}
+Return ONLY a JSON object with shape:
+{"distractors":["中文短释义1","中文短释义2","中文短释义3"],"sentence":"A natural everyday English sentence containing the target word.","targetForm":"the exact form of the word used in the sentence"}
+Rules: distractors 3 Chinese short meanings, 2-6 chars, same POS, related but wrong, not the correct option. sentence 8-14 words natural. targetForm verbatim in sentence.`;
+  const body = {
+    model: eff.model,
+    messages: [
+      { role: 'system', content: 'You output only valid JSON. No markdown fences, no extra text.' },
+      { role: 'user', content: prompt }
+    ],
+    temperature: 0.7,
+    max_tokens: 400
+  };
+  let url = `${eff.baseUrl}/chat/completions`;
+  if (eff.proxyUrl) url = eff.proxyUrl.replace(/\/+$/, '') + '?url=' + encodeURIComponent(url);
+  const resp = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${eff.apiKey}` },
+    body: JSON.stringify(body)
+  });
+  if (!resp.ok) {
+    const txt = await resp.text().catch(() => '');
+    throw new Error(`AI 接口返回 ${resp.status}：${txt.slice(0, 300)}`);
+  }
+  const data = await resp.json();
+  const content = data?.choices?.[0]?.message?.content;
+  if (!content) throw new Error('AI 返回内容为空');
+  let cleaned = String(content).trim().replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim();
+  let parsed;
+  try { parsed = JSON.parse(cleaned); } catch (e) {
+    const m = cleaned.match(/\{[\s\S]*\}/);
+    if (m) parsed = JSON.parse(m[0]);
+    else throw new Error('AI 返回不是合法 JSON：' + cleaned.slice(0, 200));
+  }
+  const distractors = Array.isArray(parsed.distractors) ? parsed.distractors.filter(x => typeof x === 'string' && x.trim()) : [];
+  const sentence = typeof parsed.sentence === 'string' ? parsed.sentence.trim() : '';
+  const targetForm = typeof parsed.targetForm === 'string' && parsed.targetForm.trim() ? parsed.targetForm.trim() : word.lemma;
+  if (distractors.length < 3) throw new Error('AI 返回的干扰项不足 3 个');
+  if (!sentence) throw new Error('AI 返回的句子为空');
+  return { distractors: distractors.slice(0, 3).map(s => s.trim()), sentence, targetForm };
+}
+
+/* ---------------- 离线自然场景句生成器 ---------------- */
+function detectPos(word, raw) {
+  const w = word.toLowerCase().trim();
+  const zh = raw ? String(raw.translation || '') : '';
+  const en = raw ? String(raw.definition || '') : '';
+  const groups = parsePosEntries(zh);
+  const zhKeys = Object.keys(groups).filter(k => k !== '释义');
+  if (w.includes(' ')) return 'v-phrase';
+  if (zhKeys.length > 0) {
+    if (zhKeys.includes('n.')) return 'n';
+    if (zhKeys.includes('v.')) return 'v';
+    if (zhKeys.includes('adj.')) return 'adj';
+    if (zhKeys.includes('adv.')) return 'adv';
+    if (zhKeys.includes('prep.')) return 'prep';
+    if (zhKeys.includes('conj.')) return 'conj';
+    return zhKeys[0].replace('.', '');
+  }
+  if (/^adj\./i.test(en)) return 'adj';
+  if (/^adv\./i.test(en)) return 'adv';
+  if (/^v\./i.test(en)) return 'v';
+  if (/^n\./i.test(en)) return 'n';
+  if (/-ly$/.test(w)) return 'adv';
+  if (/(tion|sion|ment|ness|ity|ance|ence|ship|hood|ism|ist|er|or)$/.test(w)) return 'n';
+  if (/(ful|less|ous|ive|able|ible|al|ic|ish|like)$/.test(w)) return 'adj';
+  return 'unknown';
+}
+function classifyDomain(word, raw) {
+  const w = word.toLowerCase();
+  const text = `${w} ${raw ? raw.translation || '' : ''} ${raw ? raw.definition || '' : ''}`.toLowerCase();
+  if (/(password|username|account|security|login|log out|website|computer|online|email|internet|game|system|密码|账号|用户名|登录|退出|安全|网络|电脑|游戏|系统)/.test(text)) return 'tech';
+  if (/(furniture|decoration|table|chair|bed|room|house|home|kitchen|door|window|wall|家具|装饰|桌子|椅子|床|房间|家|厨房|墙)/.test(text)) return 'home';
+  if (/(food|apple|bread|rice|meal|lunch|dinner|breakfast|drink|water|tea|coffee|fruit|肉|饭|菜|食|早餐|午餐|晚餐|水果|茶|咖啡)/.test(text)) return 'food';
+  if (/(teacher|student|friend|brother|sister|manager|doctor|person|people|child|man|woman|老师|学生|朋友|兄弟|姐妹|经理|医生|人|孩子)/.test(text)) return 'person';
+  if (/(school|library|station|bank|park|hospital|office|store|shop|city|country|road|street|学校|图书馆|车站|银行|公园|医院|办公室|商店|城市|国家|路)/.test(text)) return 'place';
+  if (/(animal|bird|dog|cat|fish|tree|flower|river|mountain|动物|鸟|狗|猫|鱼|树|花|河|山)/.test(text)) return 'nature';
+  if (/(time|day|week|month|year|morning|afternoon|evening|night|时间|日|周|月|年|早|下午|晚)/.test(text)) return 'time';
+  if (/(happy|sad|angry|tired|afraid|worried|excited|sorry|glad|情绪|高兴|难过|生气|累|害怕|担心|兴奋|抱歉)/.test(text)) return 'emotion';
+  return 'general';
+}
+function shufflePick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function generateNaturalSentence(word, raw) {
+  const lemma = (word && (word.lemma || word.id) ? (word.lemma || word.id) : '').trim();
+  const key = lemma.toLowerCase();
+  if (CURATED_SENTENCES[key]) return { ...CURATED_SENTENCES[key] };
+  const pos = detectPos(lemma, raw);
+  const domain = classifyDomain(lemma, raw);
+  const zhText = raw ? String(raw.translation || '') : '';
+  if (pos === 'v-phrase') {
+    if (domain === 'tech' || /log out|退出|注销/.test(`${key} ${zhText}`)) {
+      return { sentence: `Don't forget to ${lemma} when you finish using the computer.`, targetForm: lemma };
+    }
+    return { sentence: shufflePick([`You should ${lemma} as soon as the meeting ends.`, `Please don't ${lemma} until everyone is ready.`, `They decided to ${lemma} before the train left.`]), targetForm: lemma };
+  }
+  if (pos === 'prep' || pos === 'conj') {
+    if (key === 'except') return { sentence: 'Everyone finished the task except Tom, who was still working.', targetForm: 'except' };
+    return { sentence: `We talked about the plan ${lemma} the meeting ended.`, targetForm: lemma };
+  }
+  if (pos === 'v') {
+    const isTransitive = /(someone|something|a thing|an object|a person|把|使|给|某物|某人)/i.test(`${raw ? raw.definition : ''} ${zhText}`);
+    if (isTransitive) {
+      return { sentence: shufflePick([`You should ${lemma} it carefully before making a final decision.`, `She decided to ${lemma} the plan after the meeting.`, `Please ${lemma} it before Friday if you have time.`]), targetForm: lemma };
+    }
+    return { sentence: shufflePick([`They decided to ${lemma} early in the morning to avoid traffic.`, `She tried to ${lemma} whenever she had free time.`, `We need to ${lemma} before the deadline next week.`]), targetForm: lemma };
+  }
+  if (pos === 'adj') {
+    if (key === 'similar') return { sentence: 'These two games look similar, but they have different rules.', targetForm: 'similar' };
+    if (domain === 'emotion') {
+      return { sentence: shufflePick([`She felt ${lemma} after hearing the news from her friend.`, `He looked ${lemma} after the long day at work.`]), targetForm: lemma };
+    }
+    const article = /^[aeiou]/i.test(lemma) ? 'an' : 'a';
+    return { sentence: shufflePick([`She gave ${article} ${lemma} answer during the meeting.`, `The teacher asked ${article} ${lemma} question to start the class.`, `He made ${article} ${lemma} choice without checking the details.`]), targetForm: lemma };
+  }
+  if (pos === 'adv') {
+    return { sentence: shufflePick([`He checked the answer ${lemma} before handing in the paper.`, `She spoke ${lemma} so everyone in the room could hear.`]), targetForm: lemma };
+  }
+  if (key === 'furniture') return { sentence: 'They bought some new furniture for the living room last weekend.', targetForm: 'furniture' };
+  if (key === 'password') return { sentence: 'Please keep your password safe and never share it with others.', targetForm: 'password' };
+  if (key === 'username') return { sentence: 'He typed his username and password to sign in.', targetForm: 'username' };
+  if (key === 'security') return { sentence: 'The website added extra security checks before you log in.', targetForm: 'security' };
+  if (key === 'account') return { sentence: 'I forgot my account password, so I had to reset it.', targetForm: 'account' };
+  if (key === 'decoration') return { sentence: 'She put some bright decorations on the wall for the party.', targetForm: 'decorations' };
+  if (domain === 'tech') {
+    return { sentence: shufflePick([`He checked his ${lemma} carefully before signing in.`, `Please keep your ${lemma} safe when using a public computer.`]), targetForm: lemma };
+  }
+  if (domain === 'home') {
+    return { sentence: shufflePick([`They moved the old ${lemma} into the new room yesterday.`, `We bought some new ${lemma} for the living room last weekend.`]), targetForm: lemma };
+  }
+  return { sentence: shufflePick([`They talked about the ${lemma} during the meeting.`, `She forgot to bring the ${lemma} with her this morning.`, `We need to check the ${lemma} before we leave.`]), targetForm: lemma };
+}
+function generateDictDistractors(word, correctZh) {
+  const pool = new Map();
+  const correctClean = cleanZhDefinition(correctZh);
+  function addCandidate(text, score) {
+    const t = cleanZhDefinition(text);
+    if (!t || t.length < 2 || t.length > 14) return;
+    if (t === correctClean || t.includes(correctClean) || correctClean.includes(t)) return;
+    const prev = pool.get(t) || 0;
+    if (score > prev) pool.set(t, score);
+  }
+  if (!sqlDbInstance) return [];
+  const row = queryDbWord(word.lemma);
+  const zhText = row ? String(row.translation || '') : '';
+  const enText = row ? String(row.definition || '') : '';
+  const zhKeywords = new Set();
+  cleanZhDefinition(zhText).split(/[；;,，、\/\s]+/).forEach(p => {
+    if (p.length >= 2) zhKeywords.add(p);
+    if (p.length > 2) for (let i = 0; i <= p.length - 2; i++) {
+      const sub = p.slice(i, i + 2);
+      if (/^[\u4e00-\u9fa5]{2}$/.test(sub)) zhKeywords.add(sub);
+    }
+  });
+  for (const kw of [...zhKeywords].slice(0, 4)) {
+    try {
+      const stmt = sqlDbInstance.prepare('SELECT translation FROM dictionary WHERE translation LIKE ? LIMIT 25');
+      stmt.bind([`%${kw}%`]);
+      while (stmt.step()) {
+        const r = stmt.getAsObject();
+        String(r.translation || '').split(/\r?\n/).forEach(line => addCandidate(pickShortZh(line), 5));
+      }
+      stmt.free();
+    } catch (e) {}
+  }
+  const stop = new Set(['the', 'and', 'for', 'with', 'that', 'this', 'from', 'into', 'your', 'used', 'make', 'something', 'person', 'thing', 'particular', 'without', 'about', 'have', 'which', 'when', 'where', 'what', 'being', 'very']);
+  const enWords = String(enText).toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(w => w.length >= 4 && !stop.has(w));
+  for (const ekw of [...new Set(enWords)].slice(0, 4)) {
+    try {
+      const stmt = sqlDbInstance.prepare('SELECT translation FROM dictionary WHERE definition LIKE ? LIMIT 20');
+      stmt.bind([`%${ekw}%`]);
+      while (stmt.step()) {
+        const r = stmt.getAsObject();
+        String(r.translation || '').split(/\r?\n/).forEach(line => addCandidate(pickShortZh(line), 3));
+      }
+      stmt.free();
+    } catch (e) {}
+  }
+  return [...pool.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]);
+}
+
+/* ---------------- 工具函数 ---------------- */
+function escapeReg(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+function tokenize(s) { return s.toLowerCase().replace(/[^a-z0-9'\s]/g, ' ').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean); }
+function editDistance(a, b) {
+  const m = a.length, n = b.length;
+  const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) dp[i][0] = i;
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) {
+    dp[i][j] = Math.min(dp[i-1][j] + 1, dp[i][j-1] + 1, dp[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+  }
+  return dp[m][n];
+}
+function wer(ref, hyp) { return editDistance(tokenize(ref), tokenize(hyp)) / Math.max(1, tokenize(ref).length); }
+function containsTarget(hyp, target) {
+  const h = tokenize(hyp), t = tokenize(target);
+  if (!t.length) return false;
+  outer: for (let i = 0; i + t.length <= h.length; i++) {
+    for (let j = 0; j < t.length; j++) if (h[i + j] !== t[j]) continue outer;
+    return true;
+  }
+  return false;
+}
+function findOccurrence(sentence, form, nth) {
+  const re = new RegExp('\\b' + escapeReg(form) + '\\b', 'gi');
+  let m, count = 0;
+  while ((m = re.exec(sentence))) {
+    if (count === nth) return { start: m.index, end: m.index + m[0].length };
+    count++;
+  }
+  return null;
+}
+
+/* ---------------- TTS & 语音识别 ---------------- */
+let cachedVoice = null;
+function pickBestVoice() {
+  if (cachedVoice) return cachedVoice;
+  const voices = window.speechSynthesis.getVoices();
+  const preferred = ['Samantha', 'Ava', 'Allison', 'Susan', 'Karen', 'Google US English', 'Microsoft Aria', 'Microsoft Jenny', 'Microsoft Zira'];
+  for (const name of preferred) {
+    const v = voices.find(v => v.name && v.name.includes(name));
+    if (v) { cachedVoice = v; return v; }
+  }
+  cachedVoice = voices.find(v => v.lang === 'en-US') || voices.find(v => v.lang && v.lang.startsWith('en')) || null;
+  return cachedVoice;
+}
+if (typeof window !== 'undefined' && window.speechSynthesis) {
+  window.speechSynthesis.onvoiceschanged = () => { cachedVoice = null; pickBestVoice(); };
+}
+function speak(text, onEnd) {
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'en-US'; u.rate = 0.88; u.pitch = 1;
+  const v = pickBestVoice(); if (v) u.voice = v;
+  if (onEnd) u.onend = onEnd;
+  window.speechSynthesis.speak(u);
+}
+function startSpeech(onResult, onError, durationMs = 15000) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { onError('当前浏览器不支持语音识别。请使用 Chrome / Edge / Safari 15+，并通过 http://localhost 或 HTTPS 打开。'); return; }
+  const rec = new SR();
+  rec.lang = 'en-US'; rec.interimResults = true; rec.continuous = true; rec.maxAlternatives = 1;
+  let done = false, finalText = '', latestText = '', timeoutId = null, silenceId = null;
+  const cleanup = () => { if (timeoutId) clearTimeout(timeoutId); if (silenceId) clearTimeout(silenceId); };
+  const finish = (reason) => {
+    if (done) return;
+    done = true; cleanup();
+    try { rec.stop(); } catch (e) {}
+    const text = (latestText || finalText).trim();
+    if (text) onResult(text); else onError(reason || '没有检测到语音。');
+  };
+  rec.onresult = (e) => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) finalText += t + ' ';
+      else interim += t;
+    }
+    latestText = (finalText + interim).trim();
+    if (finalText.trim()) {
+      if (silenceId) clearTimeout(silenceId);
+      silenceId = setTimeout(() => finish('识别完成'), 1500);
+    }
+  };
+  rec.onerror = (e) => {
+    if (done) return;
+    done = true; cleanup();
+    let msg;
+    if (e.error === 'no-speech') msg = '没有检测到语音。请点击后立即朗读，并检查麦克风。';
+    else if (e.error === 'audio-capture') msg = '无法捕获音频。请检查麦克风是否被占用。';
+    else if (e.error === 'not-allowed') msg = '麦克风/语音识别权限被拒绝。';
+    else if (e.error === 'network') msg = '语音识别服务不可达（network）。请检查网络/代理。';
+    else if (e.error === 'aborted') return;
+    else msg = '语音识别出错：' + e.error;
+    onError(msg);
+  };
+  rec.onend = () => {
+    cleanup();
+    if (done) return;
+    done = true;
+    const text = (latestText || finalText).trim();
+    if (text) onResult(text); else onError('没有检测到语音。');
+  };
+  timeoutId = setTimeout(() => { if (!done) finish('达到最长录音时间。'); }, durationMs);
+  try { rec.start(); } catch (err) { cleanup(); onError('无法启动麦克风：' + err.message); }
+}
+async function testMicrophone() {
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { alert('当前浏览器不支持麦克风访问，或不在安全上下文中。'); return; }
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AC(); const source = ctx.createMediaStreamSource(stream);
+    const analyser = ctx.createAnalyser(); analyser.fftSize = 256; source.connect(analyser);
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    let maxLevel = 0; const start = Date.now();
+    const check = () => {
+      analyser.getByteFrequencyData(data);
+      for (let i = 0; i < data.length; i++) if (data[i] > maxLevel) maxLevel = data[i];
+      if (Date.now() - start < 3000) requestAnimationFrame(check);
+      else {
+        stream.getTracks().forEach(t => t.stop()); try { ctx.close(); } catch (e) {}
+        if (maxLevel > 20) alert('麦克风工作正常（音量 ' + maxLevel + '）。');
+        else alert('麦克风没有检测到声音（最高音量 ' + maxLevel + '）。请检查系统输入设备。');
+      }
+    };
+    alert('请对着麦克风说话，3 秒后给出结果…'); check();
+  } catch (e) { alert('无法访问麦克风：' + e.message); }
+}
+
+/* ---------------- 默认文章与单词 ---------------- */
+const DEFAULT_ARTICLE_ID = 'nicktropolis';
+const DEFAULT_ARTICLES = [{
+  id: DEFAULT_ARTICLE_ID,
+  title: 'Nicktropolis',
+  sentences: [
+    'When I was little, I would go on Nickelodeon.com all the time and they had this game similar to Club Penguin, except it was called Nicktropolis.',
+    'And if you forgot your password, a security question you could choose was “What is your eye color?” and if you got it right it’d tell you your password.',
+    'So I would go to popular locations in Nicktropolis and write down random usernames who were also in those areas, and then I would log out and type in the username as if it were my own and see which of these usernames had a security question set to “What is your eye color?”',
+    '(Which was most of them, since it was easy and we were all kids).',
+    'I would then try either brown, blue, or green, and always get in, then I would go to their house and send all of their furniture and decorations to my own accounts.',
+    'And if I didn’t want it, I could sell it for money.'
+  ]
+}];
+const A = DEFAULT_ARTICLE_ID;
+const DEFAULT_WORDS = [
+  { id: 'similar', lemma: 'similar', englishDefinition: 'almost the same as something else', occurrences: [{ articleId: A, sentenceIndex: 0, form: 'similar', nth: 0 }], quiz: { options: ['相同的', '相似的', '简单的', '不同的'], correctIndex: 1 }, generated: { sentence: 'These two games look similar, but they have different rules.', targetForm: 'similar' } },
+  { id: 'except', lemma: 'except', englishDefinition: 'used to introduce the only thing that is not included', occurrences: [{ articleId: A, sentenceIndex: 0, form: 'except', nth: 0 }], quiz: { options: ['因为', '而且', '只不过', '例如'], correctIndex: 2 }, generated: { sentence: 'Everyone finished the task except Tom, who was still working.', targetForm: 'except' } },
+  { id: 'password', lemma: 'password', englishDefinition: 'a secret word or phrase that you use to get into a place or system', occurrences: [{ articleId: A, sentenceIndex: 1, form: 'password', nth: 0 }, { articleId: A, sentenceIndex: 1, form: 'password', nth: 1 }], quiz: { options: ['密码', '账号', '验证码', '用户名'], correctIndex: 0 }, generated: { sentence: 'Please keep your password safe and never share it with others.', targetForm: 'password' } },
+  { id: 'security', lemma: 'security', englishDefinition: 'protection from danger or crime; a security question is used to verify your identity', occurrences: [{ articleId: A, sentenceIndex: 1, form: 'security', nth: 0 }, { articleId: A, sentenceIndex: 2, form: 'security', nth: 0 }], quiz: { options: ['隐私的', '安全验证的', '保密的', '安保的'], correctIndex: 1 }, generated: { sentence: 'The website added extra security checks before you log in.', targetForm: 'security' } },
+  { id: 'random', lemma: 'random', englishDefinition: 'chosen without a plan or pattern', occurrences: [{ articleId: A, sentenceIndex: 2, form: 'random', nth: 0 }], quiz: { options: ['随意的', '随机的', '陌生的', '固定的'], correctIndex: 1 }, generated: { sentence: 'The teacher picked a random student to answer the question.', targetForm: 'random' } },
+  { id: 'username', lemma: 'username', englishDefinition: 'a name you use to log in to a computer system', occurrences: [{ articleId: A, sentenceIndex: 2, form: 'usernames', nth: 0 }, { articleId: A, sentenceIndex: 2, form: 'username', nth: 0 }, { articleId: A, sentenceIndex: 2, form: 'usernames', nth: 1 }], quiz: { options: ['用户名', '用户密码', '用户头像', '用户编号'], correctIndex: 0 }, generated: { sentence: 'He typed his username and password to sign in.', targetForm: 'username' } },
+  { id: 'log out', lemma: 'log out', englishDefinition: 'to leave a computer system by ending your session', occurrences: [{ articleId: A, sentenceIndex: 2, form: 'log out', nth: 0, parts: ['log', 'out'] }], quiz: { options: ['登录', '注册', '退出登录', '切换账号'], correctIndex: 2 }, generated: { sentence: "Don't forget to log out when you finish using the public computer.", targetForm: 'log out' } },
+  { id: 'furniture', lemma: 'furniture', englishDefinition: 'the tables, chairs, beds, etc. in a room', occurrences: [{ articleId: A, sentenceIndex: 4, form: 'furniture', nth: 0 }], quiz: { options: ['家具', '设备', '装饰品', '财物'], correctIndex: 0 }, generated: { sentence: 'They bought some new furniture for the living room last weekend.', targetForm: 'furniture' } },
+  { id: 'decoration', lemma: 'decoration', englishDefinition: 'something pretty that you put on something to make it look nicer', occurrences: [{ articleId: A, sentenceIndex: 4, form: 'decorations', nth: 0 }], quiz: { options: ['家具', '装饰品', '装修', '礼物'], correctIndex: 1 }, generated: { sentence: 'She put some bright decorations on the wall for the party.', targetForm: 'decorations' } },
+  { id: 'account', lemma: 'account', englishDefinition: 'an arrangement you have with a company or website that lets you use its services', occurrences: [{ articleId: A, sentenceIndex: 4, form: 'accounts', nth: 0 }], quiz: { options: ['账目', '说明', '记录', '账户'], correctIndex: 3 }, generated: { sentence: 'I forgot my account password, so I had to reset it.', targetForm: 'account' } }
+];
+
+/* ---------------- 段位系统 ---------------- */
+const TIERS = [
+  { name: '青铜', start: 0,    step: 10,  divisions: 4 },
+  { name: '白银', start: 40,   step: 50,  divisions: 4 },
+  { name: '黄金', start: 240,  step: 100, divisions: 4 },
+  { name: '白金', start: 640,  step: 150, divisions: 4 },
+  { name: '翡翠', start: 1240, step: 200, divisions: 4 },
+  { name: '钻石', start: 2040, step: 250, divisions: 4 },
+  { name: '大师', start: 3040, step: 300, divisions: 4 },
+  { name: '宗师', start: 4240, step: 350, divisions: 4 },
+  { name: '王者', start: 5640, step: 0,   divisions: 0, topOnly: true }
+];
+const ROMAN = ['I', 'II', 'III', 'IV'];
+const TIER_COLORS = {
+  '青铜': '#ff7a45', '白银': '#cbd5e1', '黄金': '#ffd166',
+  '白金': '#00f0ff', '翡翠': '#00ffa3', '钻石': '#5b8cff',
+  '大师': '#c084fc', '宗师': '#ff3b4e', '王者': '#ffb800'
+};
+function rankOf(passedCount) {
+  const n = Math.max(0, passedCount | 0);
+  let tierIdx = 0;
+  for (let i = TIERS.length - 1; i >= 0; i--) {
+    if (n >= TIERS[i].start) { tierIdx = i; break; }
+  }
+  const tier = TIERS[tierIdx];
+  if (tier.topOnly) {
+    return { tierIdx, tier: tier.name, division: null, label: tier.name, passedCount: n, nextThreshold: null, toNext: 0, maxed: true, topOnly: true };
+  }
+  if (tier.divisions === 0) {
+    const next = TIERS[tierIdx + 1]?.start ?? null;
+    return { tierIdx, tier: tier.name, division: null, label: tier.name, passedCount: n, nextThreshold: next, toNext: next ? next - n : 0, maxed: !next, topOnly: false };
+  }
+  const offset = n - tier.start;
+  const rawDiv = Math.floor(offset / tier.step);
+  const divIdx = Math.min(tier.divisions - 1, rawDiv);
+  const divisionNumber = tier.divisions - divIdx;
+  const roman = ROMAN[divisionNumber - 1];
+  const label = `${tier.name} ${roman}`;
+  const nextThreshold = tier.start + (divIdx + 1) * tier.step;
+  return { tierIdx, tier: tier.name, division: divisionNumber, label, passedCount: n, nextThreshold, toNext: nextThreshold - n, maxed: false, topOnly: false };
+}
+
+function TierIcon({ tier }) {
+  const common = {
+    className: 'tier-icon', viewBox: '0 0 64 64', fill: 'none',
+    stroke: 'currentColor', strokeWidth: 2.8, strokeLinejoin: 'round', strokeLinecap: 'round'
+  };
+  const wings = (
+    <>
+      <path d="M14 28 L4 22 L10 34 L4 36 L16 42" fill="currentColor" opacity=".18" />
+      <path d="M50 28 L60 22 L54 34 L60 36 L48 42" fill="currentColor" opacity=".18" />
+    </>
+  );
+  switch (tier) {
+    case '青铜':
+      return <svg {...common}><path d="M32 6 L54 16 V32 C54 46 44 56 32 60 C20 56 10 46 10 32 V16 Z" fill="currentColor" opacity=".14" /><path d="M32 6 L54 16 V32 C54 46 44 56 32 60 C20 56 10 46 10 32 V16 Z" /><path d="M22 26 L32 38 L42 26" fill="currentColor" opacity=".55" /></svg>;
+    case '白银':
+      return <svg {...common}>{wings}<path d="M32 7 L52 17 V32 C52 45 43 54 32 58 C21 54 12 45 12 32 V17 Z" fill="currentColor" opacity=".16" /><path d="M32 7 L52 17 V32 C52 45 43 54 32 58 C21 54 12 45 12 32 V17 Z" /><path d="M21 25 L32 36 L43 25" fill="currentColor" opacity=".65" /><path d="M24 35 L32 43 L40 35" fill="currentColor" opacity=".35" /></svg>;
+    case '黄金':
+      return <svg {...common}>{wings}<path d="M32 6 L54 17 V32 C54 46 44 56 32 60 C20 56 10 46 10 32 V17 Z" fill="currentColor" opacity=".2" /><path d="M32 6 L54 17 V32 C54 46 44 56 32 60 C20 56 10 46 10 32 V17 Z" /><path d="M32 17 L41 32 L32 47 L23 32 Z" fill="currentColor" opacity=".75" /><path d="M32 23 L36 32 L32 41 L28 32 Z" fill="#05080d" opacity=".55" /></svg>;
+    case '白金':
+      return <svg {...common}>{wings}<path d="M32 5 L55 18 L52 44 L32 59 L12 44 L9 18 Z" fill="currentColor" opacity=".18" /><path d="M32 5 L55 18 L52 44 L32 59 L12 44 L9 18 Z" /><path d="M32 16 L44 32 L32 48 L20 32 Z" fill="currentColor" opacity=".65" /><path d="M32 22 L38 32 L32 42 L26 32 Z" fill="#05080d" opacity=".65" /><circle cx="32" cy="32" r="3" fill="currentColor" /></svg>;
+    case '翡翠':
+      return <svg {...common}><path d="M10 26 L2 18 L8 36 L2 40 L16 46" fill="currentColor" opacity=".2" /><path d="M54 26 L62 18 L56 36 L62 40 L48 46" fill="currentColor" opacity=".2" /><path d="M32 4 L56 20 L50 48 L32 60 L14 48 L8 20 Z" fill="currentColor" opacity=".2" /><path d="M32 4 L56 20 L50 48 L32 60 L14 48 L8 20 Z" /><path d="M32 14 L46 32 L32 50 L18 32 Z" fill="currentColor" opacity=".7" /><path d="M32 21 L40 32 L32 43 L24 32 Z" fill="#05080d" opacity=".6" /><path d="M32 27 L36 32 L32 37 L28 32 Z" fill="currentColor" /></svg>;
+    case '钻石':
+      return <svg {...common}>{wings}<path d="M14 18 H50 L60 30 L32 60 L4 30 Z" fill="currentColor" opacity=".2" /><path d="M14 18 H50 L60 30 L32 60 L4 30 Z" /><path d="M20 18 L32 30 L44 18" /><path d="M32 30 V60" /><path d="M4 30 H60" /><path d="M32 30 L44 18 L50 18 L32 48 L14 18 L20 18 Z" fill="currentColor" opacity=".55" /></svg>;
+    case '大师':
+      return <svg {...common}><path d="M8 22 L2 8 L18 16 L32 4 L46 16 L62 8 L56 22 L50 44 L32 60 L14 44 Z" fill="currentColor" opacity=".18" /><path d="M8 22 L2 8 L18 16 L32 4 L46 16 L62 8 L56 22 L50 44 L32 60 L14 44 Z" /><path d="M32 18 L40 32 L32 46 L24 32 Z" fill="currentColor" opacity=".8" /><circle cx="32" cy="32" r="4" fill="#05080d" /><path d="M12 34 L20 42" /><path d="M52 34 L44 42" /></svg>;
+    case '宗师':
+      return <svg {...common}><path d="M6 24 L0 6 L18 15 L32 2 L46 15 L64 6 L58 24 L52 46 L32 62 L12 46 Z" fill="currentColor" opacity=".2" /><path d="M6 24 L0 6 L18 15 L32 2 L46 15 L64 6 L58 24 L52 46 L32 62 L12 46 Z" /><path d="M18 24 L32 14 L46 24 L42 42 L32 52 L22 42 Z" fill="currentColor" opacity=".7" /><path d="M32 20 L38 32 L32 44 L26 32 Z" fill="#05080d" opacity=".7" /><path d="M6 24 L18 32" /><path d="M58 24 L46 32" /></svg>;
+    case '王者':
+    default:
+      return <svg {...common}><path d="M4 26 L0 4 L18 14 L32 0 L46 14 L64 4 L60 26 L54 48 L32 64 L10 48 Z" fill="currentColor" opacity=".24" /><path d="M4 26 L0 4 L18 14 L32 0 L46 14 L64 4 L60 26 L54 48 L32 64 L10 48 Z" /><path d="M16 26 L32 12 L48 26 L42 46 L32 56 L22 46 Z" fill="currentColor" opacity=".8" /><path d="M32 18 L40 32 L32 46 L24 32 Z" fill="#05080d" opacity=".65" /><circle cx="32" cy="32" r="5" fill="currentColor" /><path d="M10 16 L20 26" /><path d="M54 16 L44 26" /><path d="M4 40 L14 46" /><path d="M60 40 L50 46" /></svg>;
+  }
+}
+
+function TierBadge({ rank, size = 'md' }) {
+  const color = TIER_COLORS[rank.tier] || '#00f0ff';
+  return (
+    <span className={size === 'lg' ? 'tier-badge-lg' : 'tier-badge'} style={{ '--tier-color': color }}>
+      <TierIcon tier={rank.tier} />
+      <span className="tier-name">{rank.tier}</span>
+      {rank.division ? (
+        <span className="tier-div">{ROMAN[rank.division - 1]}</span>
+      ) : rank.topOnly ? (
+        <span className="tier-div tier-wordcount">{rank.passedCount}</span>
+      ) : null}
+    </span>
+  );
+}
+
+function Highlighted({ sentence, form }) {
+  const idx = sentence.toLowerCase().indexOf(form.toLowerCase());
+  if (idx < 0) return <span>{sentence}</span>;
+  return (<span>{sentence.slice(0, idx)}<b className="hl">{sentence.slice(idx, idx + form.length)}</b>{sentence.slice(idx + form.length)}</span>);
+}
+function ProgressBar({ value }) { return <div className="progress"><div style={{ width: Math.round(Math.max(0, Math.min(1, value)) * 100) + '%' }} /></div>; }
+function passedWordsOf(state, articleId) {
+  const c = state.challenges?.[articleId] || {};
+  return state.words.filter(w => c[w.id]?.status === 'passed' && w.occurrences.some(o => o.articleId === articleId));
+}
+
+/* ---------------- 头像上传（压缩到 256px JPEG 后上传） ---------------- */
+async function uploadAvatar(file, userId) {
+  if (!file) return null;
+  if (!file.type.startsWith('image/')) throw new Error('请选择图片文件');
+  const bitmap = await new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('图片读取失败'));
+    img.src = URL.createObjectURL(file);
+  });
+  const maxSide = 256;
+  let w = bitmap.width, h = bitmap.height;
+  if (w > h) { if (w > maxSide) { h = Math.round(h * maxSide / w); w = maxSide; } }
+  else { if (h > maxSide) { w = Math.round(w * maxSide / h); h = maxSide; } }
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(bitmap, 0, 0, w, h);
+  URL.revokeObjectURL(bitmap.src);
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+  if (!blob) throw new Error('图片压缩失败');
+  const path = `${userId}/avatar_${Date.now()}.jpg`;
+  const { error } = await supabase.storage.from('avatars').upload(path, blob, { upsert: true, contentType: 'image/jpeg' });
+  if (error) throw error;
+  const { data } = supabase.storage.from('avatars').getPublicUrl(path);
+  const url = data.publicUrl;
+  const { error: dbErr } = await supabase.from('profiles').update({ avatar_url: url }).eq('id', userId);
+  if (dbErr) throw dbErr;
+  return url;
+}
+
+/* ---------------- 登录/注册页 ---------------- */
+function AuthScreen({ onAuth }) {
+  const [mode, setMode] = useState('student'); // student | teacher
+  const [studentTab, setStudentTab] = useState('login'); // login | register
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [nickname, setNickname] = useState('');
+  const [email, setEmail] = useState('');
+  const [teacherPwd, setTeacherPwd] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+
+  function cleanPhone(v) { return v.replace(/\D/g, '').slice(0, 11); }
+
+  async function handleStudent() {
+    setErr(''); setMsg('');
+    const p = cleanPhone(phone);
+    if (!/^1\d{10}$/.test(p)) return setErr('请输入 11 位中国大陆手机号');
+    if (password.length < 6) return setErr('密码至少 6 位');
+    setLoading(true);
+    try {
+      const fakeEmail = `${p}${PHONE_EMAIL_SUFFIX}`;
+      if (studentTab === 'register') {
+        const { data, error } = await supabase.auth.signUp({
+          email: fakeEmail,
+          password,
+          options: {
+            data: { phone: p, display_name: nickname.trim() || `学员${p.slice(-4)}` }
+          }
+        });
+        if (error) throw error;
+        if (!data.session) {
+          throw new Error('注册成功但未直接登录：请在 Supabase 控制台关闭 Email 的 Confirm email 后再试。');
+        }
+        onAuth(data.session);
+      } else {
+        const { data, error } = await supabase.auth.signInWithPassword({ email: fakeEmail, password });
+        if (error) throw new Error('手机号或密码错误（若未注册请先注册）');
+        onAuth(data.session);
+      }
+    } catch (e) {
+      setErr(e.message || String(e));
+    } finally { setLoading(false); }
+  }
+
+  async function handleTeacher() {
+    setErr(''); setMsg('');
+    if (!email.trim() || !teacherPwd) return setErr('请输入教师邮箱和密码');
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: teacherPwd });
+      if (error) throw new Error('邮箱或密码错误');
+      const { data: prof, error: pe } = await supabase.from('profiles').select('*').eq('id', data.user.id).single();
+      if (pe || !prof) throw new Error('未找到教师档案，请确认已执行 SQL 并绑定 role=teacher');
+      if (prof.role !== 'teacher') {
+        await supabase.auth.signOut();
+        throw new Error('该账号不是教师账号');
+      }
+      onAuth(data.session);
+    } catch (e) {
+      setErr(e.message || String(e));
+    } finally { setLoading(false); }
+  }
+
+  return (
+    <div className="app auth-box">
+      <h1>WordQuest</h1>
+      <div className="sub">赛博单词试炼 · 云端段位版</div>
+      <div className="tab-row">
+        <button className={mode === 'student' ? 'active' : 'ghost'} onClick={() => { setMode('student'); setErr(''); }}>学生入口</button>
+        <button className={mode === 'teacher' ? 'active' : 'ghost'} onClick={() => { setMode('teacher'); setErr(''); }}>教师登录</button>
+      </div>
+
+      {mode === 'student' ? (
+        <div className="card">
+          <div className="tab-row">
+            <button className={studentTab === 'login' ? 'active' : 'ghost'} onClick={() => { setStudentTab('login'); setErr(''); }}>登录</button>
+            <button className={studentTab === 'register' ? 'active' : 'ghost'} onClick={() => { setStudentTab('register'); setErr(''); }}>注册</button>
+          </div>
+          <div className="help-text">用手机号注册，底层自动转成账号标识，不需要收短信。</div>
+          <input type="text" placeholder="11位手机号" value={phone} onChange={e => setPhone(cleanPhone(e.target.value))} style={{ marginBottom: 10 }} />
+          {studentTab === 'register' && (
+            <input type="text" placeholder="昵称（可选，排行榜显示）" value={nickname} onChange={e => setNickname(e.target.value)} style={{ marginBottom: 10 }} />
+          )}
+          <input type="password" placeholder="密码（至少6位）" value={password} onChange={e => setPassword(e.target.value)} style={{ marginBottom: 12 }} />
+          {err && <div className="ai-error" style={{ marginBottom: 10 }}>{err}</div>}
+          {msg && <div style={{ color: '#6ee7b7', fontSize: 13, marginBottom: 10 }}>{msg}</div>}
+          <button disabled={loading} onClick={handleStudent} style={{ width: '100%' }}>
+            {loading ? '处理中…' : studentTab === 'register' ? '注册并开始试炼' : '登录进入试炼'}
+          </button>
+        </div>
+      ) : (
+        <div className="card">
+          <div className="help-text">教师账号需在 Supabase Authentication → Users 中创建，并在 SQL 中将 profiles.role 设为 teacher。</div>
+          <input type="text" placeholder="教师邮箱" value={email} onChange={e => setEmail(e.target.value)} style={{ marginBottom: 10 }} />
+          <input type="password" placeholder="密码" value={teacherPwd} onChange={e => setTeacherPwd(e.target.value)} style={{ marginBottom: 12 }} />
+          {err && <div className="ai-error" style={{ marginBottom: 10 }}>{err}</div>}
+          <button className="magic" disabled={loading} onClick={handleTeacher} style={{ width: '100%' }}>
+            {loading ? '验证中…' : '教师登录'}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------- 首页 ---------------- */
+function Home({ state, update, go, profile, isTeacher, onAvatarChange, onSeed, onRefresh, cloudBusy }) {
+  const passedCount = Object.values(state.progress).filter(p => p.passed).length;
+  const rank = rankOf(passedCount);
+
+  async function replay(articleId) {
+    if (!(await cyberConfirm('重刷会重置本篇文章第一关的挑战状态。已通过的单词不会重复计入段位积分，未通过的单词通过后会计入。确定重刷吗？'))) return;
+    update(s => ({ ...s, challenges: { ...s.challenges, [articleId]: {} } }));
+    go({ name: 'stage1', articleId });
+  }
+
+  return (
+    <div>
+      <h1>WordQuest 单词试炼</h1>
+      <div className="sub">词义四选一 → 听力拼写 → 语音复述，三关通过计入云端段位。</div>
+
+      <div className="card rank-card">
+        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+          <div className="row" style={{ alignItems: 'center', gap: 14 }}>
+            <label className="avatar-slot" title="点击上传/更换头像">
+              {profile?.avatar_url ? <img src={profile.avatar_url} alt="avatar" /> : (profile?.display_name || profile?.phone || 'AVATAR').slice(0, 2)}
+              <input type="file" accept="image/*" style={{ display: 'none' }} onChange={e => { const f = e.target.files?.[0]; if (f) onAvatarChange(f); e.target.value = ''; }} />
+            </label>
+            <div>
+              <div className="muted" style={{ marginBottom: 4 }}>
+                {profile?.display_name || profile?.phone || '学员'} {isTeacher ? '· 教师' : '· 学生'}
+              </div>
+              <div className="muted" style={{ marginBottom: 6 }}>当前段位 // RANK</div>
+              <TierBadge rank={rank} size="lg" />
+              <div className="muted" style={{ marginTop: 8 }}>
+                已掌握 {passedCount} 词
+                {rank.topOnly ? ' · 王者只显示总词数' : ` · 距下一段位还需 ${rank.toNext} 词`}
+              </div>
+            </div>
+          </div>
+          <div className="row" style={{ gap: 8 }}>
+            <button className="ghost" onClick={() => go({ name: 'leaderboard' })}>段位排行榜</button>
+            <button className="ghost" onClick={() => go({ name: 'notebook' })}>熟练词本</button>
+          </div>
+        </div>
+        {!rank.topOnly && (
+          <div className="rank-progress">
+            <div style={{ width: Math.round((passedCount / rank.nextThreshold) * 100) + '%' }} />
+          </div>
+        )}
+      </div>
+
+      <h2>学生：选择文章开始试炼</h2>
+      {state.articles.length === 0 && (
+        <div className="card">
+          <div className="muted">云端还没有文章。</div>
+          {isTeacher && (
+            <div style={{ marginTop: 10 }}>
+              <button className="magic" onClick={onSeed}>导入默认示例数据（Nicktropolis）</button>
+            </div>
+          )}
+        </div>
+      )}
+      {state.articles.map(a => {
+        const all = state.words.filter(w => w.occurrences.some(o => o.articleId === a.id));
+        const passed = passedWordsOf(state, a.id).length;
+        return (
+          <div className="card" key={a.id}>
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <div><h3>{a.title}</h3><div className="muted">{a.sentences.length} 句 · {all.length} 个选词 · 已通过 {passed}</div></div>
+              <div className="row" style={{ gap: 8 }}>
+                {passed > 0 && <button className="ghost" onClick={() => replay(a.id)}>重刷</button>}
+                <button disabled={all.length === 0} onClick={() => go({ name: 'stage1', articleId: a.id })}>开始试炼</button>
+              </div>
+            </div>
+          </div>
+        );
+      })}
+
+      {isTeacher && (
+        <>
+          <h2>老师：文章与选词</h2>
+          <div className="card">
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <div className="muted">新增文章、点选单词、编辑四选一、英文定义与生成句，全部同步云端。</div>
+              <div className="row" style={{ gap: 8 }}>
+                <button className="ghost" onClick={onSeed}>导入默认示例</button>
+                <button onClick={() => go({ name: 'teacher' })}>进入教师端</button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      <div className="row" style={{ marginTop: 8 }}>
+        <button className="ghost small" onClick={onRefresh} disabled={cloudBusy}>{cloudBusy ? '同步中…' : '刷新云端数据'}</button>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- 排行榜 / 段位看板 ---------------- */
+function Leaderboard({ currentUserId, go }) {
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState('');
+
+  async function load() {
+    setLoading(true); setErr('');
+    try {
+      const [profsRes, progRes] = await Promise.all([
+        supabase.from('profiles').select('id, display_name, phone, avatar_url, role'),
+        supabase.from('progress').select('user_id, word_id, passed, source, pass_count')
+      ]);
+      if (profsRes.error) throw profsRes.error;
+      if (progRes.error) throw progRes.error;
+      const passedMap = {};
+      (progRes.data || []).forEach(p => {
+        if (p.passed) passedMap[p.user_id] = (passedMap[p.user_id] || 0) + 1;
+      });
+      const list = (profsRes.data || [])
+        .filter(p => p.role !== 'teacher')
+        .map(p => {
+          const cnt = passedMap[p.id] || 0;
+          return { ...p, passedCount: cnt, rank: rankOf(cnt) };
+        })
+        .sort((a, b) => b.passedCount - a.passedCount || (a.display_name || '').localeCompare(b.display_name || ''));
+      setRows(list);
+    } catch (e) {
+      setErr(e.message || String(e));
+    } finally { setLoading(false); }
+  }
+
+  useEffect(() => { load(); }, []);
+
+  return (
+    <div>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <h2 style={{ margin: 0 }}>段位排行榜 // LEADERBOARD</h2>
+        <div className="row" style={{ gap: 8 }}>
+          <button className="ghost small" onClick={load} disabled={loading}>{loading ? '加载中…' : '刷新'}</button>
+          <button className="ghost" onClick={() => go({ name: 'home' })}>返回首页</button>
+        </div>
+      </div>
+      <div className="muted" style={{ marginBottom: 12 }}>所有人（学生与教师）可见。按已掌握词数排序。</div>
+      {err && <div className="card" style={{ color: '#ff8b96' }}>{err}</div>}
+      {rows.length === 0 && !loading && <div className="card"><div className="muted">暂无学生数据。</div></div>}
+      {rows.map((r, idx) => (
+        <div className={'rank-row ' + (r.id === currentUserId ? 'me ' : '') + (idx === 0 ? 'top1' : idx === 1 ? 'top2' : idx === 2 ? 'top3' : '')} key={r.id}>
+          <div className="rank-num">#{idx + 1}</div>
+          <div className="avatar-slot sm">
+            {r.avatar_url ? <img src={r.avatar_url} alt="avatar" /> : (r.display_name || r.phone || '学').slice(0, 2)}
+          </div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontWeight: 700 }}>
+              {r.display_name || '未命名学员'}
+              {r.id === currentUserId && <span className="tag red">我</span>}
+            </div>
+            <div className="muted">{r.phone ? `手机 ${r.phone.slice(0, 3)}****${r.phone.slice(-4)}` : '学生'} · 已掌握 {r.passedCount} 词</div>
+          </div>
+          <TierBadge rank={r.rank} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ---------------- 教师端 · 文章 ---------------- */
+function Teacher({ state, update, go }) {
+  const [title, setTitle] = useState('');
+  const [text, setText] = useState('');
+  function addArticle() {
+    if (!title.trim() || !text.trim()) return alert('请填写标题和正文');
+    const sentences = text.replace(/\s+/g, ' ').match(/[^.!?]+[.!?]+/g);
+    if (!sentences) return alert('没有识别到句子，请检查标点。');
+    const id = 'a' + Date.now();
+    update(s => ({ ...s, articles: [...s.articles, { id, title: title.trim(), sentences: sentences.map(x => x.trim()) }] }));
+    setTitle(''); setText('');
+  }
+  return (
+    <div>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <h2 style={{ margin: 0 }}>教师端 · 文章</h2>
+        <button className="ghost" onClick={() => go({ name: 'home' })}>返回首页</button>
+      </div>
+      {state.articles.map(a => {
+        const words = state.words.filter(w => w.occurrences.some(o => o.articleId === a.id));
+        return (
+          <div className="card" key={a.id}>
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <div><h3>{a.title}</h3><div className="muted">{a.sentences.length} 句 · 已选 {words.length} 词</div></div>
+              <button onClick={() => go({ name: 'teacher-words', articleId: a.id })}>选择单词</button>
+            </div>
+          </div>
+        );
+      })}
+      <h2>新增文章</h2>
+      <div className="card">
+        <input type="text" placeholder="文章标题" value={title} onChange={e => setTitle(e.target.value)} style={{ marginBottom: 10 }} />
+        <textarea placeholder="粘贴英文正文，按 . ! ? 自动切句" value={text} onChange={e => setText(e.target.value)} style={{ marginBottom: 10 }} />
+        <button onClick={addArticle}>添加文章并同步云端</button>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- 教师端 · 选词 + AI ---------------- */
+function TeacherWords({ state, update, articleId, go }) {
+  const article = state.articles.find(a => a.id === articleId);
+  const [editingId, setEditingId] = useState(null);
+  const [lookupState, setLookupState] = useState({ wordId: null, loading: false, enGroups: {}, zhGroups: {}, source: '', error: '', matchedWord: '' });
+  const [dictUi, setDictUi] = useState({ loaded: dictLoadedInfo.loaded, name: dictLoadedInfo.name, count: dictLoadedInfo.count, loading: false, error: '' });
+  const [aiCfg, setAiCfg] = useState(loadAiConfig);
+  const [aiUi, setAiUi] = useState({ wordId: null, loading: false, error: '', lastSource: '' });
+
+  if (!article) return <div>文章不存在</div>;
+  const wordsHere = state.words.filter(w => w.occurrences.some(o => o.articleId === articleId));
+
+  function updateAiCfg(patch) {
+    const next = { ...aiCfg, ...patch };
+    setAiCfg(next);
+    saveAiConfig(next);
+  }
+
+  async function handleDictFile(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    setDictUi({ loaded: false, name: '', count: 0, loading: true, error: '' });
+    try {
+      const info = await loadDictionaryFromFile(file);
+      setDictUi({ loaded: true, name: info.name, count: info.count, loading: false, error: '' });
+      alert(`✅ 词典加载成功！\n文件：${info.name}\n词条数：${info.count}`);
+    } catch (err) {
+      const msg = err && err.message ? err.message : String(err);
+      setDictUi({ loaded: false, name: '', count: 0, loading: false, error: msg });
+      alert('词典加载失败：' + msg);
+    } finally { e.target.value = ''; }
+  }
+
+  function occurrenceOf(wordId, sentenceIndex, form, nth) {
+    return state.words.find(w => w.id === wordId)?.occurrences.find(o => o.articleId === articleId && o.sentenceIndex === sentenceIndex && o.form === form && o.nth === nth);
+  }
+  function toggleToken(sentenceIndex, token) {
+    const form = token.replace(/[^A-Za-z' -]/g, '').trim();
+    if (!form) return;
+    const lemma = form.toLowerCase();
+    const re = new RegExp('\\b' + escapeReg(form) + '\\b', 'gi');
+    let m, count = 0, nth = -1;
+    const sentence = article.sentences[sentenceIndex];
+    const idx = sentence.indexOf(token);
+    while ((m = re.exec(sentence))) { if (m.index <= idx && idx < m.index + m[0].length) { nth = count; break; } count++; }
+    if (nth < 0) return;
+    const existing = occurrenceOf(lemma, sentenceIndex, form, nth);
+    update(s => {
+      if (existing) {
+        const words = s.words.map(w => { if (w.id !== lemma) return w; return { ...w, occurrences: w.occurrences.filter(o => !(o.articleId === articleId && o.sentenceIndex === sentenceIndex && o.form === form && o.nth === nth)) }; }).filter(w => w.occurrences.length > 0);
+        return { ...s, words };
+      } else {
+        const found = s.words.find(w => w.id === lemma);
+        const occ = { articleId, sentenceIndex, form, nth };
+        if (found) return { ...s, words: s.words.map(w => w.id === lemma ? { ...w, occurrences: [...w.occurrences, occ] } : w) };
+        const newWord = { id: lemma, lemma, englishDefinition: '', occurrences: [occ], quiz: { options: ['', '', '', ''], correctIndex: 0 }, generated: { sentence: '', targetForm: form } };
+        return { ...s, words: [...s.words, newWord] };
+      }
+    });
+  }
+  function isPicked(sentenceIndex, token) {
+    const form = token.replace(/[^A-Za-z' -]/g, '').trim();
+    if (!form) return false;
+    const lemma = form.toLowerCase();
+    return state.words.some(w => w.id === lemma && w.occurrences.some(o => o.articleId === articleId && o.sentenceIndex === sentenceIndex && o.form === form));
+  }
+  function updateWord(id, patch) { update(s => ({ ...s, words: s.words.map(w => w.id === id ? { ...w, ...patch } : w) })); }
+
+  async function handleLookup(word) {
+    setLookupState({ wordId: word.id, loading: true, enGroups: {}, zhGroups: {}, source: '', error: '', matchedWord: '' });
+    const res = await lookupDictionary(word.lemma);
+    setLookupState({ wordId: word.id, loading: false, enGroups: res.enGroups || {}, zhGroups: res.zhGroups || {}, source: res.source, error: res.error || '', matchedWord: res.matchedWord || '' });
+  }
+  function selectEnglishDef(word, def) { updateWord(word.id, { englishDefinition: def }); }
+  function selectChineseDef(word, def) {
+    const clean = cleanZhDefinition(def);
+    const options = [...word.quiz.options];
+    options[word.quiz.correctIndex] = clean;
+    updateWord(word.id, { quiz: { ...word.quiz, options } });
+  }
+
+  async function handleAiGenerate(word) {
+    const correct = (word.quiz.options[word.quiz.correctIndex] || '').trim();
+    if (!correct) { alert('请先填写或从词典选择第一关的正确答案，再调用 AI。'); return; }
+    const occ = word.occurrences.find(o => o.articleId === articleId);
+    const sentenceContext = occ ? article.sentences[occ.sentenceIndex] : '';
+    setAiUi({ wordId: word.id, loading: true, error: '', lastSource: '' });
+    try {
+      const result = await callAIForWord(word, sentenceContext, aiCfg);
+      const combined = [correct, ...result.distractors].sort(() => 0.5 - Math.random());
+      updateWord(word.id, {
+        quiz: { options: combined, correctIndex: combined.indexOf(correct) },
+        generated: { sentence: result.sentence, targetForm: result.targetForm }
+      });
+      setAiUi({ wordId: word.id, loading: false, error: '', lastSource: 'ai' });
+    } catch (err) {
+      const msg = err && err.message ? err.message : String(err);
+      setAiUi({ wordId: word.id, loading: false, error: msg, lastSource: '' });
+      const raw = queryDbWord(word.lemma);
+      const offlineSentence = generateNaturalSentence(word, raw);
+      const dictDis = generateDictDistractors(word, correct);
+      const existingPool = state.words.map(w => w.quiz.options[w.quiz.correctIndex]).filter(Boolean);
+      const fallbackPool = [...new Set([...existingPool, ...FALLBACK_OPTIONS])];
+      const distractors = [];
+      for (const d of dictDis) { if (distractors.length >= 3) break; if (d !== correct && !distractors.includes(d)) distractors.push(d); }
+      for (const f of fallbackPool.sort(() => 0.5 - Math.random())) { if (distractors.length >= 3) break; if (f !== correct && !distractors.includes(f)) distractors.push(f); }
+      while (distractors.length < 3) distractors.push('其他选项' + (distractors.length + 1));
+      const combined = [correct, ...distractors.slice(0, 3)].sort(() => 0.5 - Math.random());
+      updateWord(word.id, { quiz: { options: combined, correctIndex: combined.indexOf(correct) }, generated: offlineSentence });
+      setAiUi(prev => ({ ...prev, lastSource: 'offline' }));
+    }
+  }
+  function handleOfflineSentence(word) {
+    const raw = queryDbWord(word.lemma);
+    updateWord(word.id, { generated: generateNaturalSentence(word, raw) });
+  }
+  function handleOfflineOptions(word) {
+    const correct = (word.quiz.options[word.quiz.correctIndex] || '').trim();
+    if (!correct) { alert('请先填写正确答案。'); return; }
+    const dictDis = generateDictDistractors(word, correct);
+    const existingPool = state.words.map(w => w.quiz.options[w.quiz.correctIndex]).filter(Boolean);
+    const fallbackPool = [...new Set([...existingPool, ...FALLBACK_OPTIONS])];
+    const distractors = [];
+    for (const d of dictDis) { if (distractors.length >= 3) break; if (d !== correct && !distractors.includes(d)) distractors.push(d); }
+    for (const f of fallbackPool.sort(() => 0.5 - Math.random())) { if (distractors.length >= 3) break; if (f !== correct && !distractors.includes(f)) distractors.push(f); }
+    while (distractors.length < 3) distractors.push('其他选项' + (distractors.length + 1));
+    const combined = [correct, ...distractors.slice(0, 3)].sort(() => 0.5 - Math.random());
+    updateWord(word.id, { quiz: { options: combined, correctIndex: combined.indexOf(correct) } });
+  }
+
+  function renderGroups(groups, onClickItem) {
+    const entries = Object.entries(groups);
+    if (entries.length === 0) return <div className="dict-empty">无结果</div>;
+    return entries.map(([pos, lines]) => (
+      <div className="pos-group" key={pos}>
+        <span className="pos-badge">{pos}</span>
+        {lines.map((line, i) => <div key={i} className="dict-item" onClick={() => onClickItem(line)} title="点击填入">{line}</div>)}
+      </div>
+    ));
+  }
+
+  const activeAiPreset = AI_PRESETS[aiCfg.provider] || AI_PRESETS.deepseek;
+
+  return (
+    <div>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <h2 style={{ margin: 0 }}>选词：{article.title}</h2>
+        <button className="ghost" onClick={() => go({ name: 'teacher' })}>返回</button>
+      </div>
+
+      <div className="card">
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <div>
+            <h3 style={{ margin: 0 }}>📖 本地词典库（dict.db）</h3>
+            <div className="muted" style={{ marginTop: 4 }}>
+              {dictUi.loading ? '正在读取并解析词典文件...' : dictUi.loaded ? `已加载：${dictUi.name}（${dictUi.count} 个词条）` : dictUi.error ? `加载失败：${dictUi.error}` : '未加载。请选择 dict.db 文件（只影响本机查词/干扰项）。'}
+            </div>
+          </div>
+          <label style={{ cursor: 'pointer', background: 'rgba(168,85,247,.22)', color: '#d8b4fe', border: '1px solid #a855f7', padding: '6px 12px', fontSize: 13, fontWeight: 500 }}>
+            {dictUi.loaded ? '更换 dict.db' : '选择 dict.db 文件'}
+            <input type="file" accept=".db,.sqlite,.sqlite3" style={{ display: 'none' }} onChange={handleDictFile} />
+          </label>
+        </div>
+      </div>
+
+      <div className="card ai-card">
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <div>
+            <h3 style={{ margin: 0 }}>🤖 AI 造句与选项</h3>
+            <div className="muted" style={{ marginTop: 4 }}>{activeAiPreset.hint}</div>
+          </div>
+        </div>
+        <div className="grid2" style={{ marginTop: 10 }}>
+          <div>
+            <div className="help-text">服务商</div>
+            <select value={aiCfg.provider} onChange={e => updateAiCfg({ provider: e.target.value })}>
+              <option value="deepseek">DeepSeek（可直连）</option>
+              <option value="doubao">豆包 / 火山方舟（需代理）</option>
+              <option value="custom">自定义（OpenAI 兼容）</option>
+            </select>
+          </div>
+          <div>
+            <div className="help-text">模型名 / Endpoint ID</div>
+            <input type="text" value={aiCfg.model} placeholder={activeAiPreset.model} onChange={e => updateAiCfg({ model: e.target.value })} />
+          </div>
+          <div>
+            <div className="help-text">API Key（只存本机 localStorage）</div>
+            <input type="password" value={aiCfg.apiKey} placeholder="粘贴你的 API Key" onChange={e => updateAiCfg({ apiKey: e.target.value })} />
+          </div>
+          <div>
+            <div className="help-text">Base URL（留空用默认）</div>
+            <input type="text" value={aiCfg.baseUrl} placeholder={activeAiPreset.baseUrl} onChange={e => updateAiCfg({ baseUrl: e.target.value })} />
+          </div>
+          <div style={{ gridColumn: '1 / -1' }}>
+            <div className="help-text">代理地址（豆包必填；DeepSeek 一般留空）</div>
+            <input type="text" value={aiCfg.proxyUrl} placeholder="例如 http://localhost:8787/proxy" onChange={e => updateAiCfg({ proxyUrl: e.target.value })} />
+          </div>
+        </div>
+      </div>
+
+      <div className="card">
+        {article.sentences.map((s, si) => (
+          <p className="sent" key={si}>
+            {s.split(/(\s+)/).map((tok, ti) => {
+              if (/^\s+$/.test(tok) || !/[A-Za-z]/.test(tok)) return <span key={ti}>{tok}</span>;
+              const picked = isPicked(si, tok);
+              return <span key={ti} className={'token' + (picked ? ' picked' : '')} onClick={() => toggleToken(si, tok)}>{tok}</span>;
+            })}
+          </p>
+        ))}
+      </div>
+
+      <h2>已选单词（{wordsHere.length}）</h2>
+      {wordsHere.map(w => {
+        const isLookingUpThis = lookupState.wordId === w.id;
+        const isAiThis = aiUi.wordId === w.id;
+        return (
+          <div className="word-item" key={w.id}>
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <h3 style={{ margin: 0 }}>{w.lemma}<span className="tag">{w.occurrences.filter(o => o.articleId === articleId).length} 处</span></h3>
+              <button className="ghost small" onClick={() => setEditingId(editingId === w.id ? null : w.id)}>{editingId === w.id ? '收起' : '编辑'}</button>
+            </div>
+
+            {editingId === w.id && (
+              <div style={{ marginTop: 12 }}>
+                <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                  <h3 style={{ margin: 0 }}>英文定义</h3>
+                  <button className="magic small" onClick={() => handleLookup(w)} disabled={isLookingUpThis && lookupState.loading}>
+                    {isLookingUpThis && lookupState.loading ? '⏳ 查询中...' : '📖 查词典'}
+                  </button>
+                </div>
+                <input type="text" value={w.englishDefinition || ''} onChange={e => updateWord(w.id, { englishDefinition: e.target.value })} style={{ marginBottom: 8, marginTop: 6 }} />
+
+                {isLookingUpThis && !lookupState.loading && (
+                  <div className="dict-panel">
+                    {lookupState.source === 'builtin' && <div className="help-text" style={{ padding: '8px 12px', margin: 0, color: '#fcd34d' }}>⚠️ 尚未加载本地 dict.db，以下为内置微型词典结果。</div>}
+                   {lookupState.source === 'empty' && <div className="help-text" style={{ padding: '8px 12px', margin: 0 }}>dict.db 中未收录该单词。</div>}
+                    {lookupState.source === 'error' && <div className="help-text" style={{ padding: '8px 12px', margin: 0, color: '#ff8b96' }}>查询报错：{lookupState.error}</div>}
+                    <div className="dict-columns">
+                      <div className="dict-section">
+                        <div className="dict-section-title">英文释义（点击填入）</div>
+                        {renderGroups(lookupState.enGroups, line => selectEnglishDef(w, line))}
+                      </div>
+                      <div className="dict-section">
+                        <div className="dict-section-title">中文释义（点击填入正确项）</div>
+                        {renderGroups(lookupState.zhGroups, line => selectChineseDef(w, line))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: 20 }}>
+                  <h3>第一关：四选一</h3>
+                  <div className="row" style={{ gap: 6 }}>
+                    <button className="magic small" onClick={() => handleAiGenerate(w)} disabled={isAiThis && aiUi.loading}>
+                      {isAiThis && aiUi.loading ? '⏳ AI 生成中...' : '🤖 AI 生成选项+造句'}
+                    </button>
+                    <button className="ghost small" onClick={() => handleOfflineOptions(w)}>离线生成干扰项</button>
+                  </div>
+                </div>
+                <div className="help-text">AI 按钮会同时生成 3 个近义干扰项和第三关造句；失败时自动回退离线生成。离线按钮只生成干扰项。</div>
+
+                <div className="grid2">
+                  {w.quiz.options.map((opt, i) => (
+                    <div key={i} className="row" style={{ gap: 6 }}>
+                      <input type="radio" name={'correct-' + w.id} checked={w.quiz.correctIndex === i} onChange={() => updateWord(w.id, { quiz: { ...w.quiz, correctIndex: i } })} />
+                      <input type="text" value={opt} placeholder={i === w.quiz.correctIndex ? '正确答案' : '干扰项'} onChange={e => { const options = [...w.quiz.options]; options[i] = e.target.value; updateWord(w.id, { quiz: { ...w.quiz, options } }); }} />
+                    </div>
+                  ))}
+                </div>
+
+                <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: 16 }}>
+                  <h3>第三关：生成句</h3>
+                  <div className="row" style={{ gap: 6 }}>
+                    <button className="ghost small" onClick={() => handleOfflineSentence(w)}>离线生成场景句</button>
+                  </div>
+                </div>
+                <input type="text" value={w.generated.sentence} onChange={e => updateWord(w.id, { generated: { ...w.generated, sentence: e.target.value } })} style={{ marginBottom: 8 }} />
+                <input type="text" value={w.generated.targetForm} onChange={e => updateWord(w.id, { generated: { ...w.generated, targetForm: e.target.value } })} />
+
+                {isAiThis && aiUi.error && (
+                  <div className="ai-error">
+                    AI 调用失败：{aiUi.error}
+                    {aiUi.lastSource === 'offline' && <div>已自动回退离线生成结果。</div>}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------------- 第一关 ---------------- */
+function Stage1({ state, update, articleId, go }) {
+  const article = state.articles.find(a => a.id === articleId);
+  const words = state.words.filter(w => w.occurrences.some(o => o.articleId === articleId));
+  const challenges = state.challenges?.[articleId] || {};
+  const [active, setActive] = useState(null);
+  const [chosen, setChosen] = useState(null);
+  const [submitted, setSubmitted] = useState(false);
+  const panelRef = useRef(null);
+
+  useEffect(() => { setChosen(null); setSubmitted(false); }, [active?.wordId, active?.sentenceIndex]);
+  useEffect(() => { if (active && panelRef.current) panelRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, [active]);
+
+  if (!article) return <div>文章不存在</div>;
+  const passedCount = words.filter(w => challenges[w.id]?.status === 'passed').length;
+  const abandonedCount = words.filter(w => challenges[w.id]?.status === 'abandoned').length;
+
+  function openWord(wordId, sentenceIndex) {
+    if (challenges[wordId]?.status === 'abandoned') return;
+    setActive({ wordId, sentenceIndex });
+  }
+  function choose(i) {
+    if (active && challenges[active.wordId]?.status === 'passed') return;
+    setChosen(i); setSubmitted(false);
+  }
+  function submitAnswer() {
+    if (!active || chosen == null) return;
+    const w = words.find(x => x.id === active.wordId);
+    if (!w) return;
+    if (chosen === w.quiz.correctIndex) {
+      setSubmitted(true);
+      update(s => ({
+        ...s,
+        challenges: {
+          ...s.challenges,
+          [articleId]: { ...(s.challenges?.[articleId] || {}), [w.id]: { status: 'passed' } }
+        }
+      }));
+      setTimeout(() => setActive(null), 700);
+    } else {
+      setSubmitted(true);
+    }
+  }
+    async function abandonWord() {
+    if (!active || !(await cyberConfirm('放弃后本篇文章中该单词不再挑战，确定吗？'))) return;
+    update(s => ({
+      ...s,
+      challenges: {
+        ...s.challenges,
+        [articleId]: { ...(s.challenges?.[articleId] || {}), [active.wordId]: { status: 'abandoned' } }
+      }
+    }));
+    setActive(null);
+  }
+    async function finish() {
+    if (passedCount === 0) { alert('请至少完成一个单词的挑战，再进入下一关。'); return; }
+    const pending = words.filter(w => !challenges[w.id]);
+    if (pending.length > 0) {
+      if (!(await cyberConfirm(`还有 ${pending.length} 个单词未挑战，将视为放弃。确定进入下一关吗？`))) return;
+      const patch = {};
+      pending.forEach(w => { patch[w.id] = { status: 'abandoned' }; });
+      update(s => ({
+        ...s,
+        challenges: {
+          ...s.challenges,
+          [articleId]: { ...(s.challenges?.[articleId] || {}), ...patch }
+        }
+      }));
+    }
+    go({ name: 'stage2', articleId });
+  }
+
+  function renderSentence(si) {
+    const sentence = article.sentences[si];
+    const items = [];
+    words.forEach(w => w.occurrences.forEach(o => {
+      if (o.articleId !== articleId || o.sentenceIndex !== si) return;
+      const pos = findOccurrence(sentence, o.form, o.nth);
+      if (pos) items.push({ wordId: w.id, start: pos.start, end: pos.end });
+    }));
+    items.sort((a, b) => a.start - b.start);
+    const parts = []; let last = 0;
+    items.forEach((it, idx) => {
+      if (it.start < last) return;
+      if (it.start > last) parts.push(<span key={'t' + idx}>{sentence.slice(last, it.start)}</span>);
+      const st = challenges[it.wordId]?.status || 'pending';
+      parts.push(<span key={'w' + idx} className={'wq-token ' + st} onClick={() => openWord(it.wordId, si)}>{sentence.slice(it.start, it.end)}</span>);
+      last = it.end;
+    });
+    if (last < sentence.length) parts.push(<span key="tail">{sentence.slice(last)}</span>);
+    return parts;
+  }
+
+  const activeWord = active ? words.find(w => w.id === active.wordId) : null;
+  const activeSentence = active ? article.sentences[active.sentenceIndex] : '';
+  const activeOcc = activeWord ? activeWord.occurrences.find(o => o.articleId === articleId && o.sentenceIndex === active.sentenceIndex) : null;
+  const isPassedView = active && challenges[active.wordId]?.status === 'passed';
+  const isWrongSubmitted = !isPassedView && submitted && chosen != null && activeWord && chosen !== activeWord.quiz.correctIndex;
+
+  return (
+    <div>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <h2 style={{ margin: 0 }}>第一关 · 点击高光词挑战</h2>
+        <button className="ghost" onClick={() => { setActive(null); go({ name: 'home' }); }}>退出</button>
+      </div>
+      <div className="row" style={{ marginBottom: 8 }}>
+        <span className="tag green">已通过 {passedCount}</span>
+        <span className="tag gray">已放弃 {abandonedCount}</span>
+        <span className="tag">共 {words.length}</span>
+      </div>
+      <ProgressBar value={words.length ? passedCount / words.length : 0} />
+      <div className="card">{article.sentences.map((s, si) => <p className="sent" key={si}>{renderSentence(si)}</p>)}</div>
+      {active && activeWord && activeOcc && (
+        <div className="card" ref={panelRef} style={{ border: isPassedView ? '2px solid #10b981' : '2px solid #00f0ff' }}>
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <h3 style={{ margin: 0 }}>挑战：{activeWord.lemma}{isPassedView && <span className="tag green">已通过</span>}</h3>
+            <button className="ghost small" onClick={() => setActive(null)}>关闭</button>
+          </div>
+          <div className="sent" style={{ marginBottom: 12 }}><Highlighted sentence={activeSentence} form={activeOcc.form} /></div>
+          {activeWord.quiz.options.map((opt, i) => {
+            let cls = 'opt';
+            if (isPassedView && i === activeWord.quiz.correctIndex) cls += ' correct';
+            if (!isPassedView && chosen === i) cls += ' sel';
+            if (!isPassedView && isWrongSubmitted && chosen === i) cls += ' wrong';
+            return <button key={i} className={cls} onClick={() => choose(i)} disabled={isPassedView}>{String.fromCharCode(65 + i)}. {opt || '（未填写）'}</button>;
+          })}
+          {(chosen != null || isPassedView) && <div className="defbox"><div className="label">英文定义</div><div>{activeWord.englishDefinition || '（未填写）'}</div></div>}
+          {!isPassedView && chosen != null && !submitted && <div className="row" style={{ marginTop: 12 }}><button onClick={submitAnswer}>提交答案</button></div>}
+          {isWrongSubmitted && <div style={{ marginTop: 10, color: '#ff8b96' }}>回答错误，请直接点击其他选项重新选择。</div>}
+          {!isPassedView && <div className="row" style={{ marginTop: 12, borderTop: '1px dashed rgba(0,240,255,.2)', paddingTop: 12 }}><button className="ghost small" onClick={abandonWord}>放弃此词</button></div>}
+        </div>
+      )}
+      <div className="row" style={{ marginTop: 8 }}><button className="ok" onClick={finish}>完成第一关，进入第二关</button></div>
+    </div>
+  );
+}
+
+/* ---------------- 第二关 ---------------- */
+function Stage2({ state, articleId, go }) {
+  const article = state.articles.find(a => a.id === articleId);
+  const words = passedWordsOf(state, articleId);
+  const [answers, setAnswers] = useState({});
+  const [submitted, setSubmitted] = useState(false);
+  const [playing, setPlaying] = useState(-1);
+  const [pauseLeft, setPauseLeft] = useState(0);
+  const queue = useRef({ canceled: false, timer: null, step: null, next: null });
+  const inputsRef = useRef({});
+
+  const sentenceBlanks = useMemo(() => {
+    if (!article) return [];
+    return article.sentences.map((s, si) => {
+      const blanks = []; let occCounter = 0;
+      words.forEach(w => w.occurrences.filter(o => o.articleId === articleId && o.sentenceIndex === si).forEach(o => {
+        const full = findOccurrence(s, o.form, o.nth); if (!full) return;
+        const parts = o.parts || [o.form]; let offset = 0;
+        parts.forEach((p, pi) => {
+          blanks.push({ key: `${w.id}@${si}@occ${occCounter}@p${pi}`, form: p, start: full.start + offset, end: full.start + offset + p.length });
+          offset += p.length + 1;
+        });
+        occCounter++;
+      }));
+      blanks.sort((a, b) => a.start - b.start);
+      return blanks;
+    });
+  }, [article, words, articleId]);
+
+  function cancelAll() {
+    queue.current.canceled = true;
+    window.speechSynthesis.cancel();
+    if (queue.current.timer) clearInterval(queue.current.timer);
+    setPauseLeft(0); setPlaying(-1);
+  }
+  useEffect(() => () => cancelAll(), []);
+
+  function playAll() {
+    cancelAll(); queue.current.canceled = false;
+    const step = (i) => {
+      if (queue.current.canceled) return;
+      if (i >= article.sentences.length) { setPlaying(-1); return; }
+      setPlaying(i);
+      speak(article.sentences[i], () => {
+        if (queue.current.canceled) return;
+        if (sentenceBlanks[i] && sentenceBlanks[i].length > 0) {
+          let left = 10; setPauseLeft(left);
+          const t = setInterval(() => {
+            left--; setPauseLeft(left);
+            if (left <= 0) { clearInterval(t); setPauseLeft(0); step(i + 1); }
+          }, 1000);
+          queue.current.timer = t; queue.current.next = i + 1;
+        } else step(i + 1);
+      });
+    };
+    queue.current.step = step; step(0);
+  }
+  function skipPause() {
+    if (queue.current.timer) clearInterval(queue.current.timer);
+    setPauseLeft(0);
+    if (queue.current.step && queue.current.next != null) queue.current.step(queue.current.next);
+  }
+  function playOne(i) { cancelAll(); setPlaying(i); speak(article.sentences[i], () => setPlaying(-1)); }
+
+  function handleLetterChange(blank, index, value) {
+    const ch = value.replace(/[^a-zA-Z]/g, '').slice(-1).toLowerCase();
+    const arr = Array.from(answers[blank.key] || []); while (arr.length < blank.form.length) arr.push('');
+    arr[index] = ch; setAnswers(a => ({ ...a, [blank.key]: arr })); setSubmitted(false);
+    if (ch && inputsRef.current[blank.key] && inputsRef.current[blank.key][index + 1]) inputsRef.current[blank.key][index + 1].focus();
+  }
+  function handleKeyDown(blank, index, e) {
+    const arr = answers[blank.key] || [];
+    if (e.key === 'Backspace' && !arr[index] && index > 0 && inputsRef.current[blank.key] && inputsRef.current[blank.key][index - 1]) inputsRef.current[blank.key][index - 1].focus();
+  }
+  function letterStatus(blank, index) {
+    if (!submitted) return '';
+    const typed = ((answers[blank.key] || [])[index] || '').toLowerCase();
+    return typed === blank.form[index].toLowerCase() ? 'ok' : 'err';
+  }
+  function allFilled() {
+    return sentenceBlanks.flat().every(b => {
+      const arr = answers[b.key] || [];
+      for (let i = 0; i < b.form.length; i++) if (!arr[i]) return false;
+      return true;
+    });
+  }
+  function allCorrect() {
+    return sentenceBlanks.flat().every(b => {
+      const arr = answers[b.key] || [];
+      for (let i = 0; i < b.form.length; i++) if ((arr[i] || '').toLowerCase() !== b.form[i].toLowerCase()) return false;
+      return true;
+    });
+  }
+  function submit() { if (!allFilled()) { alert('还有空没有填完。'); return; } setSubmitted(true); }
+
+  if (!article) return <div>文章不存在</div>;
+  if (words.length === 0) return <div><h2>第二关</h2><div className="card">没有通过第一关的单词。</div><button className="ghost" onClick={() => go({ name: 'home' })}>返回</button></div>;
+
+  function renderSentence(si) {
+    const sentence = article.sentences[si];
+    const blanks = sentenceBlanks[si] || [];
+    if (!blanks.length) return <span>{sentence}</span>;
+    const parts = []; let last = 0;
+    blanks.forEach((b, bi) => {
+      if (b.start < last) return;
+      if (b.start > last) parts.push(<span key={'t' + bi}>{sentence.slice(last, b.start)}</span>);
+      const arr = answers[b.key] || []; const boxes = [];
+      for (let i = 0; i < b.form.length; i++) {
+        boxes.push(
+          <input
+            key={i}
+            ref={el => {
+              if (el) {
+                if (!inputsRef.current[b.key]) inputsRef.current[b.key] = [];
+                inputsRef.current[b.key][i] = el;
+              }
+            }}
+            className={'letter-input ' + letterStatus(b, i)}
+            type="text"
+            value={arr[i] || ''}
+            onChange={e => handleLetterChange(b, i, e.target.value)}
+            onKeyDown={e => handleKeyDown(b, i, e)}
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+          />
+        );
+      }
+      parts.push(<span className="letter-row" key={b.key}>{boxes}</span>);
+      last = b.end;
+    });
+    if (last < sentence.length) parts.push(<span key="tail">{sentence.slice(last)}</span>);
+    return <span>{parts}</span>;
+  }
+
+  return (
+    <div>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <h2 style={{ margin: 0 }}>第二关 · 听力拼写</h2>
+        <button className="ghost" onClick={() => { cancelAll(); go({ name: 'home' }); }}>退出</button>
+      </div>
+      <div className="card">
+        <div className="row">
+          <button onClick={playAll}>播放全文</button>
+          <button className="ghost" onClick={cancelAll}>停止</button>
+          {pauseLeft > 0 && (
+            <>
+              <span className="tag">暂停 {pauseLeft} 秒</span>
+              <button className="ghost small" onClick={skipPause}>跳过等待</button>
+            </>
+          )}
+        </div>
+      </div>
+      {article.sentences.map((s, si) => (
+        <div className={'card ' + (playing === si ? 'sent playing' : '')} key={si}>
+          <div className="row" style={{ justifyContent: 'space-between', marginBottom: 6 }}>
+            <span className="muted">第 {si + 1} 句 {(sentenceBlanks[si] || []).length > 0 ? '· 含挖空' : ''}</span>
+            <button className="ghost small" onClick={() => playOne(si)}>播放本句</button>
+          </div>
+          <div className="sent">{renderSentence(si)}</div>
+        </div>
+      ))}
+      <div className="row">
+        <button onClick={submit} disabled={!allFilled()}>提交判分</button>
+        {submitted && !allCorrect() && <span style={{ color: '#ff8b96' }}>有字母不正确，请修改后再次提交。</span>}
+        {submitted && allCorrect() && <button className="ok" onClick={() => { cancelAll(); go({ name: 'stage3', articleId }); }}>全部正确，进入第三关</button>}
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- 第三关（含 15 秒录音进度条） ---------------- */
+function Stage3({ state, update, articleId, go }) {
+  const article = state.articles.find(a => a.id === articleId);
+  const words = passedWordsOf(state, articleId);
+  const [cards, setCards] = useState(() => {
+    const init = {};
+    words.forEach(w => {
+      init[w.id] = {
+        fail: 0, textUnlocked: false, transcript: '', result: null,
+        played: false, spokenSincePlay: false, typing: '', typingResult: null,
+        passed: !!state.progress[w.id]?.passed
+      };
+    });
+    return init;
+  });
+  const [error, setError] = useState('');
+  const [listeningId, setListeningId] = useState(null);
+  const LISTEN_SECONDS = 15;
+  const [listenLeft, setListenLeft] = useState(0);
+  const listenTimerRef = useRef(null);
+
+  function stopListenTimer() {
+    if (listenTimerRef.current) {
+      clearInterval(listenTimerRef.current);
+      listenTimerRef.current = null;
+    }
+    setListenLeft(0);
+  }
+  useEffect(() => () => stopListenTimer(), []);
+
+  if (!article) return <div>文章不存在</div>;
+  if (words.length === 0) return <div><h2>第三关</h2><div className="card">没有可挑战的单词。</div><button className="ghost" onClick={() => go({ name: 'home' })}>返回</button></div>;
+
+  const passedCount = words.filter(w => cards[w.id].passed).length;
+  function patch(id, p) { setCards(c => ({ ...c, [id]: { ...c[id], ...p } })); }
+
+  function playWord(w) {
+    const c = cards[w.id];
+    if (c.played && !c.spokenSincePlay) { setError('请先完成一次语音输入，再重听句子。'); return; }
+    setError('');
+    speak(w.generated.sentence);
+    patch(w.id, { played: true, spokenSincePlay: false });
+  }
+
+  function speakWord(w) {
+    setError('');
+    setListeningId(w.id);
+    stopListenTimer();
+
+    const total = LISTEN_SECONDS;
+    const startAt = Date.now();
+    setListenLeft(total);
+
+    listenTimerRef.current = setInterval(() => {
+      const left = Math.max(0, total - (Date.now() - startAt) / 1000);
+      setListenLeft(left);
+      if (left <= 0) stopListenTimer();
+    }, 100);
+
+    startSpeech((text) => {
+      stopListenTimer();
+      setListeningId(null);
+      const wErr = wer(w.generated.sentence, text);
+      const ok = wErr <= 0.3 && containsTarget(text, w.generated.targetForm);
+      patch(w.id, { transcript: text, spokenSincePlay: true, result: { ok, wer: wErr } });
+      if (ok) {
+        patch(w.id, { passed: true, result: { ok, wer: wErr } });
+        update(s => {
+          const existing = s.progress[w.id];
+          return {
+            ...s,
+            progress: {
+              ...s.progress,
+              [w.id]: {
+                passed: true,
+                source: 'speech',
+                passCount: (existing?.passCount || 0) + 1,
+                firstPassed: existing?.firstPassed || Date.now()
+              }
+            }
+          };
+        });
+      } else {
+        const newFail = cards[w.id].fail + 1;
+        patch(w.id, { fail: newFail, textUnlocked: newFail >= 5 || cards[w.id].textUnlocked });
+      }
+    }, (msg) => {
+      stopListenTimer();
+      setListeningId(null);
+      setError(msg);
+    }, total * 1000);
+  }
+
+  function submitTyping(w) {
+    const text = cards[w.id].typing;
+    if (!text.trim()) return;
+    const wErr = wer(w.generated.sentence, text);
+    const ok = (1 - wErr) >= 0.8 && containsTarget(text, w.generated.targetForm);
+    patch(w.id, { typingResult: { ok, wer: wErr } });
+    if (ok) {
+      patch(w.id, { passed: true });
+      update(s => {
+        const existing = s.progress[w.id];
+        return {
+          ...s,
+          progress: {
+            ...s.progress,
+            [w.id]: {
+              passed: true,
+              source: 'text',
+              passCount: (existing?.passCount || 0) + 1,
+              firstPassed: existing?.firstPassed || Date.now()
+            }
+          }
+        };
+      });
+    }
+  }
+
+  const allPassed = words.every(w => cards[w.id].passed);
+
+  return (
+    <div>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <h2 style={{ margin: 0 }}>第三关 · 语音复述</h2>
+        <button className="ghost" onClick={() => { window.speechSynthesis.cancel(); stopListenTimer(); go({ name: 'home' }); }}>退出</button>
+      </div>
+      <div className="card" style={{ borderLeftColor: '#f59e0b' }}>
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <div className="muted">语音识别报 no-speech 时先测试麦克风；点“语音复述”后立刻朗读，最长 15 秒。</div>
+          <button className="ghost small" onClick={testMicrophone}>测试麦克风</button>
+        </div>
+      </div>
+      <ProgressBar value={words.length ? passedCount / words.length : 0} />
+      {error && <div className="card" style={{ color: '#ff8b96' }}>{error}</div>}
+
+      {words.map(w => {
+        const c = cards[w.id];
+        const isListening = listeningId === w.id;
+        const alreadyInProgress = !!state.progress[w.id]?.passed;
+        return (
+          <div className="card" key={w.id}>
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <h3 style={{ margin: 0 }}>
+                {w.lemma}
+                {c.passed && <span className="tag green">已通过</span>}
+                {!c.passed && c.fail > 0 && <span className="tag red">语音失败 {c.fail} 次</span>}
+                {isListening && <span className="tag blue">聆听中</span>}
+                {alreadyInProgress && <span className="tag gray">此前已掌握，不再计分</span>}
+              </h3>
+              <button className="ghost small" onClick={() => playWord(w)}>播放 / 重听</button>
+            </div>
+            <div className="muted" style={{ margin: '6px 0' }}>目标词：<span className="mono">{w.generated.targetForm}</span></div>
+            {!c.passed && (
+              <>
+                <div className="row" style={{ marginBottom: 8 }}>
+                  <button onClick={() => speakWord(w)} disabled={isListening}>{isListening ? '🎤 聆听中…' : '语音复述'}</button>
+                  {c.textUnlocked && <span className="tag">已开放打字听写</span>}
+                </div>
+
+                {isListening && (
+                  <div className="listening">
+                    <div className="listening-row">
+                      <span>🎤 正在聆听，请立即朗读。</span>
+                      <span className="mono">{listenLeft.toFixed(1)}s</span>
+                    </div>
+                    <div className="listen-progress">
+                      <div style={{ width: `${(listenLeft / LISTEN_SECONDS) * 100}%` }} />
+                    </div>
+                  </div>
+                )}
+
+                {c.transcript && <div className="muted">识别：<span className="mono">{c.transcript}</span></div>}
+                {c.result && (
+                  <div style={{ color: c.result.ok ? '#6ee7b7' : '#ff8b96', marginTop: 4 }}>
+                    {c.result.ok ? '通过' : '未通过'}（WER {(c.result.wer * 100).toFixed(0)}%）
+                  </div>
+                )}
+
+                {c.textUnlocked && (
+                  <div style={{ marginTop: 12, borderTop: '1px dashed rgba(0,240,255,.2)', paddingTop: 12 }}>
+                    <h3>打字听写</h3>
+                    <textarea value={c.typing} placeholder="听句子后输入整句" onChange={e => patch(w.id, { typing: e.target.value })} style={{ marginBottom: 8 }} />
+                    <div className="row">
+                      <button className="ghost small" onClick={() => playWord(w)}>重听（需先语音输入）</button>
+                      <button className="small" onClick={() => submitTyping(w)}>提交听写</button>
+                    </div>
+                    {c.typingResult && (
+                      <div style={{ color: c.typingResult.ok ? '#6ee7b7' : '#ff8b96', marginTop: 6 }}>
+                        {c.typingResult.ok ? '听写通过' : '听写未通过'}（WER {(c.typingResult.wer * 100).toFixed(0)}%）
+                      </div>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        );
+      })}
+      <div className="row">
+        <button disabled={!allPassed} onClick={() => go({ name: 'notebook' })}>完成，查看熟练词本</button>
+        <span className="muted">{passedCount} / {words.length}</span>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- 熟练词本 ---------------- */
+function Notebook({ state, go }) {
+  const passed = state.words.filter(w => state.progress[w.id]?.passed);
+  const rank = rankOf(passed.length);
+  return (
+    <div>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <h2 style={{ margin: 0 }}>熟练词本</h2>
+        <button className="ghost" onClick={() => go({ name: 'home' })}>返回首页</button>
+      </div>
+      <div className="card">
+        <h3 style={{ margin: 0 }}>
+          段位：<TierBadge rank={rank} />
+          <span className="tag" style={{ marginLeft: 8 }}>已掌握 {passed.length} 词</span>
+        </h3>
+        <div className="muted" style={{ marginTop: 6 }}>
+          {rank.topOnly ? '王者 · 只显示总词数' : `距下一段位还需 ${rank.toNext} 词`}
+        </div>
+      </div>
+      {passed.map(w => {
+        const p = state.progress[w.id];
+        return (
+          <div className="card" key={w.id}>
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <h3 style={{ margin: 0 }}>{w.lemma}</h3>
+              <span className="tag green">
+                {p.source === 'speech' ? '语音通过' : '打字通过'}
+                {p.passCount > 1 ? ` · 累计 ${p.passCount} 次` : ''}
+              </span>
+            </div>
+            <div className="muted" style={{ marginTop: 6 }}>{w.generated.sentence}</div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------------- 云端读写辅助 ---------------- */
+async function fetchCloudState(userId) {
+  const [artsRes, wordsRes, progRes, chalRes] = await Promise.all([
+    supabase.from('articles').select('*').order('created_at', { ascending: true }),
+    supabase.from('words').select('*').order('created_at', { ascending: true }),
+    supabase.from('progress').select('*').eq('user_id', userId),
+    supabase.from('challenges').select('*').eq('user_id', userId)
+  ]);
+  if (artsRes.error) throw artsRes.error;
+  if (wordsRes.error) throw wordsRes.error;
+  if (progRes.error) throw progRes.error;
+  if (chalRes.error) throw chalRes.error;
+
+  const progress = {};
+  (progRes.data || []).forEach(p => {
+    progress[p.word_id] = {
+      passed: p.passed,
+      source: p.source || '',
+      passCount: p.pass_count || 0,
+      firstPassed: p.first_passed ? new Date(p.first_passed).getTime() : null
+    };
+  });
+
+  const challenges = {};
+  (chalRes.data || []).forEach(c => {
+    if (!challenges[c.article_id]) challenges[c.article_id] = {};
+    challenges[c.article_id][c.word_id] = { status: c.status };
+  });
+
+  return {
+    articles: (artsRes.data || []).map(a => ({ id: a.id, title: a.title, sentences: a.sentences || [] })),
+    words: (wordsRes.data || []).map(w => ({
+      id: w.id,
+      lemma: w.lemma,
+      englishDefinition: w.english_definition || '',
+      occurrences: w.occurrences || [],
+      quiz: w.quiz || { options: ['', '', '', ''], correctIndex: 0 },
+      generated: w.generated || { sentence: '', targetForm: w.lemma }
+    })),
+    progress,
+    challenges
+  };
+}
+
+async function syncStateDiff(prev, next, userId, isTeacher) {
+  // 1. articles (teacher)
+  if (isTeacher) {
+    const prevMap = new Map((prev.articles || []).map(a => [a.id, a]));
+    const nextMap = new Map((next.articles || []).map(a => [a.id, a]));
+    for (const a of next.articles || []) {
+      const old = prevMap.get(a.id);
+      if (!old || JSON.stringify(old) !== JSON.stringify(a)) {
+        await supabase.from('articles').upsert({ id: a.id, title: a.title, sentences: a.sentences });
+      }
+    }
+    for (const id of prevMap.keys()) {
+      if (!nextMap.has(id)) await supabase.from('articles').delete().eq('id', id);
+    }
+
+    // 2. words (teacher)
+    const prevWMap = new Map((prev.words || []).map(w => [w.id, w]));
+    const nextWMap = new Map((next.words || []).map(w => [w.id, w]));
+    for (const w of next.words || []) {
+      const old = prevWMap.get(w.id);
+      if (!old || JSON.stringify(old) !== JSON.stringify(w)) {
+        await supabase.from('words').upsert({
+          id: w.id,
+          lemma: w.lemma,
+          english_definition: w.englishDefinition || '',
+          occurrences: w.occurrences || [],
+          quiz: w.quiz || {},
+          generated: w.generated || {}
+        });
+      }
+    }
+    for (const id of prevWMap.keys()) {
+      if (!nextWMap.has(id)) await supabase.from('words').delete().eq('id', id);
+    }
+  }
+
+  // 3. progress (user)
+  const prevP = prev.progress || {};
+  const nextP = next.progress || {};
+  for (const [wordId, p] of Object.entries(nextP)) {
+    const old = prevP[wordId];
+    if (!old || JSON.stringify(old) !== JSON.stringify(p)) {
+      await supabase.from('progress').upsert({
+        user_id: userId,
+        word_id: wordId,
+        passed: !!p.passed,
+        source: p.source || '',
+        pass_count: p.passCount || 0,
+        first_passed: p.firstPassed ? new Date(p.firstPassed).toISOString() : null,
+        updated_at: new Date().toISOString()
+      });
+    }
+  }
+
+  // 4. challenges (user)
+  const prevC = prev.challenges || {};
+  const nextC = next.challenges || {};
+  const allArticleIds = new Set([...Object.keys(prevC), ...Object.keys(nextC)]);
+  for (const aid of allArticleIds) {
+    const prevW = prevC[aid] || {};
+    const nextW = nextC[aid] || {};
+    if (Object.keys(nextW).length === 0 && Object.keys(prevW).length > 0) {
+      await supabase.from('challenges').delete().eq('user_id', userId).eq('article_id', aid);
+      continue;
+    }
+    for (const [wid, c] of Object.entries(nextW)) {
+      const old = prevW[wid];
+      if (!old || old.status !== c.status) {
+        await supabase.from('challenges').upsert({
+          user_id: userId,
+          article_id: aid,
+          word_id: wid,
+          status: c.status,
+          updated_at: new Date().toISOString()
+        });
+      }
+    }
+    for (const wid of Object.keys(prevW)) {
+      if (!nextW[wid]) {
+        await supabase.from('challenges').delete().eq('user_id', userId).eq('article_id', aid).eq('word_id', wid);
+      }
+    }
+  }
+}
+
+/* ---------------- App ---------------- */
+function App() {
+  const [session, setSession] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [profile, setProfile] = useState(null);
+  const [state, setState] = useState(null);
+  const [cloudBusy, setCloudBusy] = useState(false);
+  const [page, setPage] = useState({ name: 'home' });
+  const stateRef = useRef(null);
+  useEffect(() => { stateRef.current = state; }, [state]);
+
+  const isTeacher = profile?.role === 'teacher';
+
+  async function loadProfileAndState(sess) {
+    if (!sess?.user) return;
+    setCloudBusy(true);
+    try {
+      let { data: prof, error: pe } = await supabase.from('profiles').select('*').eq('id', sess.user.id).single();
+      if (pe || !prof) {
+        // 兜底：触发器没建的话手动插
+        const meta = sess.user.user_metadata || {};
+        const emailPrefix = (sess.user.email || '').split('@')[0];
+        const insertPayload = {
+          id: sess.user.id,
+          display_name: meta.display_name || `学员${(meta.phone || emailPrefix || '').slice(-4)}`,
+          role: 'student',
+          phone: meta.phone || (/^1\d{10}$/.test(emailPrefix) ? emailPrefix : '')
+        };
+        await supabase.from('profiles').upsert(insertPayload);
+        const again = await supabase.from('profiles').select('*').eq('id', sess.user.id).single();
+        prof = again.data;
+      }
+      setProfile(prof);
+      const cloudState = await fetchCloudState(sess.user.id);
+      setState(cloudState);
+      setPage({ name: 'home' });
+    } catch (e) {
+      alert('加载云端数据失败：' + (e.message || e));
+    } finally {
+      setCloudBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase.auth.getSession();
+      if (data?.session) {
+        setSession(data.session);
+        await loadProfileAndState(data.session);
+      }
+      setAuthReady(true);
+    })();
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, sess) => {
+      if (!sess) { setSession(null); setProfile(null); setState(null); }
+    });
+    return () => sub?.subscription?.unsubscribe();
+  }, []);
+
+  async function handleAuth(sess) {
+    setSession(sess);
+    await loadProfileAndState(sess);
+  }
+
+    async function signOut() {
+    if (!(await cyberConfirm('确定退出登录吗？'))) return;
+    window.speechSynthesis.cancel();
+    await supabase.auth.signOut();
+    setSession(null); setProfile(null); setState(null); setPage({ name: 'home' });
+  }
+
+  function go(p) { window.speechSynthesis.cancel(); setPage(p); }
+
+  function update(fn) {
+    setState(prev => {
+      if (!prev) return prev;
+      const next = fn(prev);
+      if (session?.user) {
+        syncStateDiff(prev, next, session.user.id, profile?.role === 'teacher').catch(err => {
+          console.error('云端同步失败', err);
+        });
+      }
+      return next;
+    });
+  }
+
+  async function refreshCloud() {
+    if (!session?.user) return;
+    setCloudBusy(true);
+    try {
+      const cloudState = await fetchCloudState(session.user.id);
+      setState(cloudState);
+    } catch (e) {
+      alert('刷新失败：' + (e.message || e));
+    } finally { setCloudBusy(false); }
+  }
+
+  async function handleSeedDefault() {
+    if (!isTeacher) return;
+    setCloudBusy(true);
+    try {
+      const { error: e1 } = await supabase.from('articles').upsert(DEFAULT_ARTICLES);
+      if (e1) throw e1;
+      const wordRows = DEFAULT_WORDS.map(w => ({
+        id: w.id, lemma: w.lemma,
+        english_definition: w.englishDefinition || '',
+        occurrences: w.occurrences, quiz: w.quiz, generated: w.generated
+      }));
+      const { error: e2 } = await supabase.from('words').upsert(wordRows);
+      if (e2) throw e2;
+      const cloudState = await fetchCloudState(session.user.id);
+      setState(cloudState);
+      alert('已导入默认示例文章与 10 个单词到云端。');
+    } catch (e) {
+      alert('导入失败：' + (e.message || e));
+    } finally { setCloudBusy(false); }
+  }
+
+  async function handleAvatarChange(file) {
+    if (!session?.user) return;
+    try {
+      setCloudBusy(true);
+      const url = await uploadAvatar(file, session.user.id);
+      setProfile(p => ({ ...p, avatar_url: url }));
+      alert('头像已更新。');
+    } catch (e) {
+      alert('头像上传失败：' + (e.message || e));
+    } finally { setCloudBusy(false); }
+  }
+
+  if (!authReady) return <div className="app"><div className="card">正在初始化…</div></div>;
+  if (!session) return <AuthScreen onAuth={handleAuth} />;
+  if (!state || !profile) return <div className="app"><div className="card">正在加载云端数据…</div></div>;
+
+  let content = null;
+  if (page.name === 'home') {
+    content = (
+      <Home
+        state={state} update={update} go={go}
+        profile={profile} isTeacher={isTeacher}
+        onAvatarChange={handleAvatarChange}
+        onSeed={handleSeedDefault}
+        onRefresh={refreshCloud}
+        cloudBusy={cloudBusy}
+      />
+    );
+  } else if (page.name === 'leaderboard') {
+    content = <Leaderboard currentUserId={session.user.id} go={go} />;
+  } else if (page.name === 'teacher' && isTeacher) {
+    content = <Teacher state={state} update={update} go={go} />;
+  } else if (page.name === 'teacher-words' && isTeacher) {
+    content = <TeacherWords state={state} update={update} articleId={page.articleId} go={go} />;
+  } else if (page.name === 'stage1') {
+    content = <Stage1 state={state} update={update} articleId={page.articleId} go={go} />;
+  } else if (page.name === 'stage2') {
+    content = <Stage2 state={state} articleId={page.articleId} go={go} />;
+  } else if (page.name === 'stage3') {
+    content = <Stage3 state={state} update={update} articleId={page.articleId} go={go} />;
+  } else if (page.name === 'notebook') {
+    content = <Notebook state={state} go={go} />;
+  } else {
+    content = <Home state={state} update={update} go={go} profile={profile} isTeacher={isTeacher} onAvatarChange={handleAvatarChange} onSeed={handleSeedDefault} onRefresh={refreshCloud} cloudBusy={cloudBusy} />;
+  }
+
+  return (
+    <div className="app">
+      <div className="topbar">
+        <div className="muted">
+          {profile.display_name || profile.phone || '学员'} · {isTeacher ? '教师' : '学生'}
+          {cloudBusy ? ' · 同步中…' : ''}
+        </div>
+        <button className="ghost small" onClick={signOut}>退出登录</button>
+      </div>
+      {content}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
