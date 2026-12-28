@@ -892,7 +892,8 @@ const DEFAULT_ARTICLES = [{
     '(Which was most of them, since it was easy and we were all kids).',
     'I would then try either brown, blue, or green, and always get in, then I would go to their house and send all of their furniture and decorations to my own accounts.',
     'And if I didn’t want it, I could sell it for money.'
-  ]
+  ],
+  is_published: true
 }];
 const A = DEFAULT_ARTICLE_ID;
 const DEFAULT_WORDS = [
@@ -1152,6 +1153,7 @@ function AuthScreen({ onAuth }) {
 function Home({ state, update, go, profile, isTeacher, onAvatarChange, onSeed, onRefresh, cloudBusy }) {
   const passedCount = Object.values(state.progress).filter(p => p.passed).length;
   const rank = rankOf(passedCount);
+  const visibleArticles = isTeacher ? state.articles : state.articles.filter(a => a.is_published);
 
   async function replay(articleId) {
     if (!(await cyberConfirm('重刷会重置本篇文章第一关的挑战状态。已通过的单词不会重复计入段位积分，未通过的单词通过后会计入。确定重刷吗？'))) return;
@@ -1195,10 +1197,10 @@ function Home({ state, update, go, profile, isTeacher, onAvatarChange, onSeed, o
         )}
       </div>
 
-      <h2>学生：选择文章开始试炼</h2>
-      {state.articles.length === 0 && (
+            <h2>{isTeacher ? '文章列表（学生端仅显示已发布）' : '学生：选择文章开始试炼'}</h2>
+      {visibleArticles.length === 0 && (
         <div className="card">
-          <div className="muted">云端还没有文章。</div>
+          <div className="muted">云端还没有已发布的文章。</div>
           {isTeacher && (
             <div style={{ marginTop: 10 }}>
               <button className="magic" onClick={onSeed}>导入默认示例数据（Nicktropolis）</button>
@@ -1206,14 +1208,35 @@ function Home({ state, update, go, profile, isTeacher, onAvatarChange, onSeed, o
           )}
         </div>
       )}
-      {state.articles.map(a => {
+      {visibleArticles.map(a => {
         const all = state.words.filter(w => w.occurrences.some(o => o.articleId === a.id));
         const passed = passedWordsOf(state, a.id).length;
         return (
           <div className="card" key={a.id}>
             <div className="row" style={{ justifyContent: 'space-between' }}>
-              <div><h3>{a.title}</h3><div className="muted">{a.sentences.length} 句 · {all.length} 个选词 · 已通过 {passed}</div></div>
+              <div>
+                <h3 style={{ margin: 0 }}>
+                  {a.title}
+                  {isTeacher && (
+                    <span className={'tag ' + (a.is_published ? 'green' : 'gray')}>
+                      {a.is_published ? '已发布' : '草稿隐藏'}
+                    </span>
+                  )}
+                </h3>
+                <div className="muted">{a.sentences.length} 句 · {all.length} 个选词 · 已通过 {passed}</div>
+              </div>
               <div className="row" style={{ gap: 8 }}>
+                {isTeacher && (
+                  <button
+                    className="ghost small"
+                    onClick={() => update(s => ({
+                      ...s,
+                      articles: s.articles.map(x => x.id === a.id ? { ...x, is_published: !x.is_published } : x)
+                    }))}
+                  >
+                    {a.is_published ? '隐藏' : '发布'}
+                  </button>
+                )}
                 {passed > 0 && <button className="ghost" onClick={() => replay(a.id)}>重刷</button>}
                 <button disabled={all.length === 0} onClick={() => go({ name: 'stage1', articleId: a.id })}>开始试炼</button>
               </div>
@@ -1311,17 +1334,59 @@ function Leaderboard({ currentUserId, go }) {
 }
 
 /* ---------------- 教师端 · 文章 ---------------- */
+function parseSentences(text) {
+  return String(text || '')
+    .replace(/\r\n/g, '\n')
+    .split(/\n+/)
+    .flatMap(block => block.match(/[^.!?]+[.!?]+["”’']?|[^.!?]+$/g) || [block])
+    .map(s => s.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+}
 function Teacher({ state, update, go }) {
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
+  const [editingId, setEditingId] = useState(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editText, setEditText] = useState('');
+
   function addArticle() {
     if (!title.trim() || !text.trim()) return alert('请填写标题和正文');
-    const sentences = text.replace(/\s+/g, ' ').match(/[^.!?]+[.!?]+/g);
-    if (!sentences) return alert('没有识别到句子，请检查标点。');
+    const sentences = parseSentences(text);
+    if (!sentences.length) return alert('没有识别到句子，请检查标点。');
     const id = 'a' + Date.now();
-    update(s => ({ ...s, articles: [...s.articles, { id, title: title.trim(), sentences: sentences.map(x => x.trim()) }] }));
+    update(s => ({
+      ...s,
+      articles: [...s.articles, { id, title: title.trim(), sentences, is_published: false }]
+    }));
     setTitle(''); setText('');
+    alert('文章已添加为草稿隐藏，选好单词后再点“发布”。');
   }
+
+  function startEdit(a) {
+    setEditingId(a.id);
+    setEditTitle(a.title);
+    setEditText((a.sentences || []).join('\n'));
+  }
+
+  function saveEdit(id) {
+    if (!editTitle.trim() || !editText.trim()) return alert('标题和正文不能为空');
+    const sentences = parseSentences(editText);
+    if (!sentences.length) return alert('没有识别到句子，请检查标点。');
+    update(s => ({
+      ...s,
+      articles: s.articles.map(a => a.id === id ? { ...a, title: editTitle.trim(), sentences } : a)
+    }));
+    setEditingId(null);
+    alert('文章已保存。如句子顺序变化，请进入“选择单词”检查选词位置。');
+  }
+
+  function togglePublish(id) {
+    update(s => ({
+      ...s,
+      articles: s.articles.map(a => a.id === id ? { ...a, is_published: !a.is_published } : a)
+    }));
+  }
+
   return (
     <div>
       <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -1333,17 +1398,59 @@ function Teacher({ state, update, go }) {
         return (
           <div className="card" key={a.id}>
             <div className="row" style={{ justifyContent: 'space-between' }}>
-              <div><h3>{a.title}</h3><div className="muted">{a.sentences.length} 句 · 已选 {words.length} 词</div></div>
-              <button onClick={() => go({ name: 'teacher-words', articleId: a.id })}>选择单词</button>
+              <div>
+                <h3 style={{ margin: 0 }}>
+                  {a.title}
+                  <span className={'tag ' + (a.is_published ? 'green' : 'gray')}>
+                    {a.is_published ? '已发布' : '草稿隐藏'}
+                  </span>
+                </h3>
+                <div className="muted" style={{ marginTop: 4 }}>{a.sentences.length} 句 · 已选 {words.length} 词</div>
+              </div>
+              <div className="row" style={{ gap: 8 }}>
+                <button className="ghost small" onClick={() => togglePublish(a.id)}>
+                  {a.is_published ? '隐藏' : '发布'}
+                </button>
+                <button className="ghost small" onClick={() => editingId === a.id ? setEditingId(null) : startEdit(a)}>
+                  {editingId === a.id ? '收起编辑' : '编辑排版'}
+                </button>
+                <button onClick={() => go({ name: 'teacher-words', articleId: a.id })}>选择单词</button>
+              </div>
             </div>
+
+            {editingId === a.id && (
+              <div style={{ marginTop: 14 }}>
+                <div className="help-text">修改标题或正文排版；保存后学生端不会立刻看到，直到点“发布”。</div>
+                <input type="text" value={editTitle} onChange={e => setEditTitle(e.target.value)} style={{ marginBottom: 10 }} />
+                <textarea
+                  value={editText}
+                  onChange={e => setEditText(e.target.value)}
+                  rows={12}
+                  style={{ minHeight: 260, marginBottom: 10 }}
+                  placeholder="可调整换行与段落；按 . ! ? 自动切句"
+                />
+                <div className="row">
+                  <button className="ok small" onClick={() => saveEdit(a.id)}>保存修改</button>
+                  <button className="ghost small" onClick={() => setEditingId(null)}>取消</button>
+                </div>
+              </div>
+            )}
           </div>
         );
       })}
+
       <h2>新增文章</h2>
       <div className="card">
+        <div className="help-text">新文章默认“草稿隐藏”，学生端看不到；选好词、调好排版后再点“发布”。</div>
         <input type="text" placeholder="文章标题" value={title} onChange={e => setTitle(e.target.value)} style={{ marginBottom: 10 }} />
-        <textarea placeholder="粘贴英文正文，按 . ! ? 自动切句" value={text} onChange={e => setText(e.target.value)} style={{ marginBottom: 10 }} />
-        <button onClick={addArticle}>添加文章并同步云端</button>
+        <textarea
+          placeholder="粘贴英文正文，支持换行与段落，按 . ! ? 自动切句"
+          value={text}
+          onChange={e => setText(e.target.value)}
+          rows={12}
+          style={{ minHeight: 260, marginBottom: 10 }}
+        />
+        <button onClick={addArticle}>添加文章（草稿隐藏）</button>
       </div>
     </div>
   );
@@ -1357,7 +1464,11 @@ function TeacherWords({ state, update, articleId, go }) {
   const [dictUi, setDictUi] = useState({ loaded: dictLoadedInfo.loaded, name: dictLoadedInfo.name, count: dictLoadedInfo.count, loading: false, error: '' });
   const [aiCfg, setAiCfg] = useState(loadAiConfig);
   const [aiUi, setAiUi] = useState({ wordId: null, loading: false, error: '', lastSource: '' });
-
+  const [phraseMode, setPhraseMode] = useState(false);
+  const [phraseStart, setPhraseStart] = useState(null);
+  const [articleEditOpen, setArticleEditOpen] = useState(false);
+  const [articleEditTitle, setArticleEditTitle] = useState(article?.title || '');
+  const [articleEditText, setArticleEditText] = useState((article?.sentences || []).join('\n'));
   if (!article) return <div>文章不存在</div>;
   const wordsHere = state.words.filter(w => w.occurrences.some(o => o.articleId === articleId));
 
@@ -1382,38 +1493,232 @@ function TeacherWords({ state, update, articleId, go }) {
     } finally { e.target.value = ''; }
   }
 
-  function occurrenceOf(wordId, sentenceIndex, form, nth) {
-    return state.words.find(w => w.id === wordId)?.occurrences.find(o => o.articleId === articleId && o.sentenceIndex === sentenceIndex && o.form === form && o.nth === nth);
+    function splitSentenceTokens(s) {
+    const tokens = [];
+    const re = /([A-Za-z0-9\u2019'-]+)|(\s+)|([^A-Za-z0-9\u2019'\-\s]+)/g;
+    let m, wordIdx = 0;
+    while ((m = re.exec(s))) {
+      const isWord = !!m[1];
+      tokens.push({
+        text: m[0],
+        start: m.index,
+        end: m.index + m[0].length,
+        isWord,
+        wordIdx: isWord ? wordIdx++ : -1
+      });
+    }
+    return tokens;
   }
-  function toggleToken(sentenceIndex, token) {
-    const form = token.replace(/[^A-Za-z' -]/g, '').trim();
+
+  function cleanPhraseForm(raw) {
+    return String(raw || '')
+      .replace(/^[^A-Za-z0-9]+/, '')
+      .replace(/[^A-Za-z0-9]+$/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function findNthForForm(sentence, form, approxStart) {
+    const parts = form.split(/\s+/);
+    const pattern = parts.map(escapeReg).join('\\s+');
+    const re = new RegExp('\\b' + pattern + '\\b', 'gi');
+    let m, count = 0, bestNth = 0, bestDist = Infinity;
+    while ((m = re.exec(sentence))) {
+      const dist = Math.abs(m.index - approxStart);
+      if (dist < bestDist) { bestDist = dist; bestNth = count; }
+      count++;
+    }
+    return bestNth;
+  }
+
+  function getPickedSpans(sentence, si) {
+    const spans = [];
+    state.words.forEach(w => {
+      w.occurrences.filter(o => o.articleId === articleId && o.sentenceIndex === si).forEach(o => {
+        const pos = findOccurrence(sentence, o.form, o.nth);
+        if (pos) spans.push({ wordId: w.id, form: o.form, nth: o.nth, start: pos.start, end: pos.end });
+      });
+    });
+    return spans;
+  }
+
+  function occurrenceOf(wordId, sentenceIndex, form, nth) {
+    return state.words.find(w => w.id === wordId)?.occurrences.find(
+      o => o.articleId === articleId && o.sentenceIndex === sentenceIndex && o.form === form && o.nth === nth
+    );
+  }
+
+    function toggleOccurrence(si, start, end, rawText) {
+    const sentence = article.sentences[si];
+    const form = cleanPhraseForm(rawText).toLowerCase();
     if (!form) return;
-    const lemma = form.toLowerCase();
-    const re = new RegExp('\\b' + escapeReg(form) + '\\b', 'gi');
-    let m, count = 0, nth = -1;
-    const sentence = article.sentences[sentenceIndex];
-    const idx = sentence.indexOf(token);
-    while ((m = re.exec(sentence))) { if (m.index <= idx && idx < m.index + m[0].length) { nth = count; break; } count++; }
-    if (nth < 0) return;
-    const existing = occurrenceOf(lemma, sentenceIndex, form, nth);
+    const lemma = form;
+    const leading = rawText.match(/^[^A-Za-z0-9]*/)?.[0].length || 0;
+    const actualStart = start + leading;
+    const nth = findNthForForm(sentence, form, actualStart);
+    const existing = occurrenceOf(lemma, si, form, nth);
+
     update(s => {
       if (existing) {
-        const words = s.words.map(w => { if (w.id !== lemma) return w; return { ...w, occurrences: w.occurrences.filter(o => !(o.articleId === articleId && o.sentenceIndex === sentenceIndex && o.form === form && o.nth === nth)) }; }).filter(w => w.occurrences.length > 0);
+        const words = s.words.map(w => {
+          if (w.id !== lemma) return w;
+          return {
+            ...w,
+            occurrences: w.occurrences.filter(
+              o => !(o.articleId === articleId && o.sentenceIndex === si && o.form === form && o.nth === nth)
+            )
+          };
+        }).filter(w => w.occurrences.length > 0);
         return { ...s, words };
       } else {
+        const occ = {
+          articleId,
+          sentenceIndex: si,
+          form,
+          nth,
+          parts: form.includes(' ') ? form.split(/\s+/) : undefined
+        };
         const found = s.words.find(w => w.id === lemma);
-        const occ = { articleId, sentenceIndex, form, nth };
-        if (found) return { ...s, words: s.words.map(w => w.id === lemma ? { ...w, occurrences: [...w.occurrences, occ] } : w) };
-        const newWord = { id: lemma, lemma, englishDefinition: '', occurrences: [occ], quiz: { options: ['', '', '', ''], correctIndex: 0 }, generated: { sentence: '', targetForm: form } };
+        if (found) {
+          return { ...s, words: s.words.map(w => w.id === lemma ? { ...w, occurrences: [...w.occurrences, occ] } : w) };
+        }
+        const newWord = {
+          id: lemma,
+          lemma,
+          englishDefinition: '',
+          occurrences: [occ],
+          quiz: { options: ['', '', '', ''], correctIndex: 0 },
+          generated: { sentence: '', targetForm: form }
+        };
         return { ...s, words: [...s.words, newWord] };
       }
     });
   }
-  function isPicked(sentenceIndex, token) {
-    const form = token.replace(/[^A-Za-z' -]/g, '').trim();
-    if (!form) return false;
-    const lemma = form.toLowerCase();
-    return state.words.some(w => w.id === lemma && w.occurrences.some(o => o.articleId === articleId && o.sentenceIndex === sentenceIndex && o.form === form));
+
+  function toggleWordAll(si, tok) {
+    const sentence = article.sentences[si];
+    const rawText = sentence.slice(tok.start, tok.end);
+    const form = cleanPhraseForm(rawText).toLowerCase();
+    if (!form) return;
+    const lemma = form;
+    const leading = rawText.match(/^[^A-Za-z0-9]*/)?.[0].length || 0;
+    const nth = findNthForForm(sentence, form, tok.start + leading);
+
+    update(s => {
+      const currentWord = s.words.find(w => w.id === lemma);
+      const hasCurrentOcc = currentWord?.occurrences.some(
+        o => o.articleId === articleId && o.sentenceIndex === si && o.form === form && o.nth === nth
+      );
+
+      // 点击已选中的单词：取消该词在当前文章的全选
+      if (hasCurrentOcc) {
+        const words = s.words.map(w => {
+          if (w.id !== lemma) return w;
+          return {
+            ...w,
+            occurrences: w.occurrences.filter(o => o.articleId !== articleId)
+          };
+        }).filter(w => w.occurrences.length > 0);
+        return { ...s, words };
+      }
+
+      // 未选中：全文选中所有同词形
+      const existingSpansBySi = {};
+      s.words.forEach(w => {
+        w.occurrences.filter(o => o.articleId === articleId).forEach(o => {
+          const sent = article.sentences[o.sentenceIndex];
+          if (!sent) return;
+          const pos = findOccurrence(sent, o.form, o.nth);
+          if (pos) {
+            if (!existingSpansBySi[o.sentenceIndex]) existingSpansBySi[o.sentenceIndex] = [];
+            existingSpansBySi[o.sentenceIndex].push({ start: pos.start, end: pos.end, wordId: w.id });
+          }
+        });
+      });
+
+      const newOccs = [];
+      article.sentences.forEach((sent, si2) => {
+        const re = new RegExp('\\b' + escapeReg(form) + '\\b', 'gi');
+        let m, count = 0;
+        while ((m = re.exec(sent))) {
+          const start = m.index;
+          const end = m.index + m[0].length;
+          const nthHere = count++;
+          const already = currentWord?.occurrences.some(
+            o => o.articleId === articleId && o.sentenceIndex === si2 && o.form === form && o.nth === nthHere
+          );
+          if (already) return;
+          const overlap = (existingSpansBySi[si2] || []).some(
+            sp => sp.wordId !== lemma && start < sp.end && end > sp.start
+          );
+          if (overlap) return;
+          newOccs.push({
+            articleId,
+            sentenceIndex: si2,
+            form,
+            nth: nthHere,
+            parts: form.includes(' ') ? form.split(/\s+/) : undefined
+          });
+        }
+      });
+
+      if (newOccs.length === 0) return s;
+
+      const found = s.words.find(w => w.id === lemma);
+      if (found) {
+        return {
+          ...s,
+          words: s.words.map(w => w.id === lemma ? { ...w, occurrences: [...w.occurrences, ...newOccs] } : w)
+        };
+      }
+      const newWord = {
+        id: lemma,
+        lemma,
+        englishDefinition: '',
+        occurrences: newOccs,
+        quiz: { options: ['', '', '', ''], correctIndex: 0 },
+        generated: { sentence: '', targetForm: form }
+      };
+      return { ...s, words: [...s.words, newWord] };
+    });
+  }
+
+  function handleTokenClick(si, tok, shiftKey) {
+    const sentence = article.sentences[si];
+    const rawText = sentence.slice(tok.start, tok.end);
+    const isPhraseAction = phraseMode || shiftKey;
+
+    if (!isPhraseAction) {
+      const spans = getPickedSpans(sentence, si);
+      const hit = spans.find(sp => tok.start >= sp.start && tok.end <= sp.end);
+      if (hit) {
+        if (hit.form.includes(' ')) {
+          toggleOccurrence(si, hit.start, hit.end, sentence.slice(hit.start, hit.end));
+        } else {
+          toggleWordAll(si, tok);
+        }
+        return;
+      }
+      toggleWordAll(si, tok);
+      return;
+    }
+
+    if (!phraseStart || phraseStart.si !== si) {
+      setPhraseStart({ si, wordIdx: tok.wordIdx, start: tok.start, end: tok.end, text: rawText });
+      return;
+    }
+
+    if (phraseStart.wordIdx === tok.wordIdx) {
+      toggleOccurrence(si, tok.start, tok.end, rawText);
+      setPhraseStart(null);
+      return;
+    }
+
+    const start = Math.min(phraseStart.start, tok.start);
+    const end = Math.max(phraseStart.end, tok.end);
+    const selectedText = sentence.slice(start, end);
+    setPhraseStart(null);
+    toggleOccurrence(si, start, end, selectedText);
   }
   function updateWord(id, patch) { update(s => ({ ...s, words: s.words.map(w => w.id === id ? { ...w, ...patch } : w) })); }
 
@@ -1494,10 +1799,52 @@ function TeacherWords({ state, update, articleId, go }) {
 
   return (
     <div>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
+            <div className="row" style={{ justifyContent: 'space-between' }}>
         <h2 style={{ margin: 0 }}>选词：{article.title}</h2>
-        <button className="ghost" onClick={() => go({ name: 'teacher' })}>返回</button>
+        <div className="row" style={{ gap: 8 }}>
+          <button className="ghost small" onClick={() => setArticleEditOpen(v => !v)}>
+            {articleEditOpen ? '收起正文编辑' : '编辑文章排版'}
+          </button>
+          <button className="ghost" onClick={() => go({ name: 'teacher' })}>返回</button>
+        </div>
       </div>
+
+      {articleEditOpen && (
+        <div className="card" style={{ borderLeftColor: '#f59e0b' }}>
+          <h3>编辑文章标题与正文排版</h3>
+          <input
+            type="text"
+            value={articleEditTitle}
+            onChange={e => setArticleEditTitle(e.target.value)}
+            style={{ marginBottom: 10 }}
+          />
+          <textarea
+            value={articleEditText}
+            onChange={e => setArticleEditText(e.target.value)}
+            rows={12}
+            style={{ minHeight: 260, marginBottom: 10 }}
+          />
+          <div className="row">
+            <button
+              className="ok small"
+              onClick={() => {
+                if (!articleEditTitle.trim() || !articleEditText.trim()) return alert('标题和正文不能为空');
+                const sentences = parseSentences(articleEditText);
+                if (!sentences.length) return alert('没有识别到句子');
+                update(s => ({
+                  ...s,
+                  articles: s.articles.map(a => a.id === articleId ? { ...a, title: articleEditTitle.trim(), sentences } : a)
+                }));
+                setArticleEditOpen(false);
+                alert('排版已保存。');
+              }}
+            >
+              保存排版
+            </button>
+            <button className="ghost small" onClick={() => setArticleEditOpen(false)}>取消</button>
+          </div>
+        </div>
+      )}
 
       <div className="card">
         <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -1550,15 +1897,46 @@ function TeacherWords({ state, update, articleId, go }) {
       </div>
 
       <div className="card">
-        {article.sentences.map((s, si) => (
-          <p className="sent" key={si}>
-            {s.split(/(\s+)/).map((tok, ti) => {
-              if (/^\s+$/.test(tok) || !/[A-Za-z]/.test(tok)) return <span key={ti}>{tok}</span>;
-              const picked = isPicked(si, tok);
-              return <span key={ti} className={'token' + (picked ? ' picked' : '')} onClick={() => toggleToken(si, tok)}>{tok}</span>;
-            })}
-          </p>
-        ))}
+        <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
+          <div className="muted">
+  普通点击单词会全文选中/取消该单词；开启词组模式后，依次点击短语首词和末词即可选词组（如 log out），也支持按住 Shift 点击。
+</div>
+          <div className="row" style={{ gap: 8 }}>
+            <button
+              className={phraseMode ? '' : 'ghost small'}
+              onClick={() => { setPhraseMode(v => !v); setPhraseStart(null); }}
+            >
+              {phraseMode ? '词组模式：ON' : '词组模式：OFF'}
+            </button>
+            {phraseStart && (
+              <button className="ghost small" onClick={() => setPhraseStart(null)}>取消起点</button>
+            )}
+          </div>
+        </div>
+        {article.sentences.map((s, si) => {
+          const tokens = splitSentenceTokens(s);
+          const spans = getPickedSpans(s, si);
+          return (
+            <p className="sent" key={si}>
+              {tokens.map((tok, ti) => {
+                if (!tok.isWord) return <span key={ti}>{tok.text}</span>;
+                const isAnchor = phraseStart && phraseStart.si === si && phraseStart.wordIdx === tok.wordIdx;
+                const picked = spans.some(sp => tok.start >= sp.start && tok.end <= sp.end);
+                return (
+                  <span
+                    key={ti}
+                    className={'token' + (picked ? ' picked' : '') + (isAnchor ? ' picked' : '')}
+                    style={isAnchor ? { outline: '2px solid #f59e0b' } : undefined}
+                    onClick={e => handleTokenClick(si, tok, e.shiftKey)}
+                    title={phraseMode ? '词组模式：点首词再点末词，或按 Shift 临时划选' : '点击选词 / 取消'}
+                  >
+                    {tok.text}
+                  </span>
+                );
+              })}
+            </p>
+          );
+        })}
       </div>
 
       <h2>已选单词（{wordsHere.length}）</h2>
@@ -2227,7 +2605,12 @@ async function fetchCloudState(userId) {
   });
 
   return {
-    articles: (artsRes.data || []).map(a => ({ id: a.id, title: a.title, sentences: a.sentences || [] })),
+        articles: (artsRes.data || []).map(a => ({
+      id: a.id,
+      title: a.title,
+      sentences: a.sentences || [],
+      is_published: a.is_published === true
+    })),
     words: (wordsRes.data || []).map(w => ({
       id: w.id,
       lemma: w.lemma,
@@ -2249,8 +2632,12 @@ async function syncStateDiff(prev, next, userId, isTeacher) {
     for (const a of next.articles || []) {
       const old = prevMap.get(a.id);
       if (!old || JSON.stringify(old) !== JSON.stringify(a)) {
-        await supabase.from('articles').upsert({ id: a.id, title: a.title, sentences: a.sentences });
-      }
+                await supabase.from('articles').upsert({
+          id: a.id,
+          title: a.title,
+          sentences: a.sentences,
+          is_published: !!a.is_published
+        });      }
     }
     for (const id of prevMap.keys()) {
       if (!nextMap.has(id)) await supabase.from('articles').delete().eq('id', id);
@@ -2426,7 +2813,9 @@ function App() {
     if (!isTeacher) return;
     setCloudBusy(true);
     try {
-      const { error: e1 } = await supabase.from('articles').upsert(DEFAULT_ARTICLES);
+      const { error: e1 } = await supabase.from('articles').upsert(
+        DEFAULT_ARTICLES.map(a => ({ ...a, is_published: true }))
+      );
       if (e1) throw e1;
       const wordRows = DEFAULT_WORDS.map(w => ({
         id: w.id, lemma: w.lemma,
