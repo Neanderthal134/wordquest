@@ -2722,6 +2722,8 @@ function App() {
   const [cloudBusy, setCloudBusy] = useState(false);
   const [page, setPage] = useState({ name: 'home' });
   const stateRef = useRef(null);
+  const lastSyncedRef = useRef(null);
+  const syncQueueRef = useRef(Promise.resolve());
   useEffect(() => { stateRef.current = state; }, [state]);
 
   const isTeacher = profile?.role === 'teacher';
@@ -2746,7 +2748,9 @@ function App() {
         prof = again.data;
       }
       setProfile(prof);
+
       const cloudState = await fetchCloudState(sess.user.id);
+      lastSyncedRef.current = cloudState;
       setState(cloudState);
       setPage({ name: 'home' });
     } catch (e) {
@@ -2785,24 +2789,32 @@ function App() {
 
   function go(p) { window.speechSynthesis.cancel(); setPage(p); }
 
-  function update(fn) {
-    setState(prev => {
-      if (!prev) return prev;
-      const next = fn(prev);
-      if (session?.user) {
-        syncStateDiff(prev, next, session.user.id, profile?.role === 'teacher').catch(err => {
-          console.error('云端同步失败', err);
-        });
-      }
-      return next;
-    });
+    function update(fn) {
+    setState(prev => (prev ? fn(prev) : prev));
   }
+
+  useEffect(() => {
+    if (!session?.user || !state || !lastSyncedRef.current) return;
+    if (state === lastSyncedRef.current) return;
+
+    const prev = lastSyncedRef.current;
+    const next = state;
+    lastSyncedRef.current = next;
+
+    syncQueueRef.current = syncQueueRef.current
+      .then(() => syncStateDiff(prev, next, session.user.id, profile?.role === 'teacher'))
+      .catch(err => {
+        console.error('云端同步失败', err);
+        alert('云端保存失败：' + (err.message || err));
+      });
+  }, [state, session, profile]);
 
   async function refreshCloud() {
     if (!session?.user) return;
     setCloudBusy(true);
     try {
       const cloudState = await fetchCloudState(session.user.id);
+      lastSyncedRef.current = cloudState;
       setState(cloudState);
     } catch (e) {
       alert('刷新失败：' + (e.message || e));
@@ -2825,6 +2837,7 @@ function App() {
       const { error: e2 } = await supabase.from('words').upsert(wordRows);
       if (e2) throw e2;
       const cloudState = await fetchCloudState(session.user.id);
+      lastSyncedRef.current = cloudState;
       setState(cloudState);
       alert('已导入默认示例文章与 10 个单词到云端。');
     } catch (e) {
