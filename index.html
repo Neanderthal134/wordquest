@@ -8,7 +8,7 @@
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
-<script src="https://unpkg.com/sql.js@1.8.0/dist/sql-wasm.js"></script>
+ 
 <style>
 :root {
   --bg: #070b10;
@@ -332,6 +332,347 @@ input[type=text].letter-input.err { color: #ff6b7a; border-bottom-color: var(--r
   from { opacity: 0; transform: translate(-50%, -8px); }
   to { opacity: 1; transform: translate(-50%, 0); }
 }
+/* 文章配图赛博画廊 */
+.article-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.article-img-card {
+  position: relative;
+  border: 1px solid var(--cyan);
+  border-left: 3px solid var(--red);
+  background: rgba(5, 10, 16, .9);
+  clip-path: var(--cut);
+  padding: 6px;
+  box-shadow: 0 0 16px rgba(0, 240, 255, .18);
+}
+.article-img-card img {
+  width: 100%;
+  max-height: 320px;
+  object-fit: cover;
+  display: block;
+  filter: contrast(1.04) saturate(1.05);
+}
+.article-img-preview {
+  position: relative;
+  width: 140px;
+  border: 1px solid var(--line);
+  background: rgba(5, 10, 16, .9);
+  padding: 4px;
+}
+.article-img-preview img {
+  width: 100%;
+  height: 90px;
+  object-fit: cover;
+  display: block;
+  margin-bottom: 6px;
+}
+
+/* 第一关杂志式环绕配图 */
+.stage1-article-card::after {
+  content: "";
+  display: block;
+  clear: both;
+}
+.stage1-article-card .sent {
+  overflow-wrap: break-word;
+}
+.stage1-media-float {
+  float: right;
+  position: relative;
+  z-index: 1;
+  width: min(38%, 310px);
+  margin: 2px 0 16px 20px;
+  padding: 12px;
+  background: rgba(8, 13, 20, .96);
+  border: 1px solid var(--cyan);
+  border-left: 3px solid var(--red);
+  clip-path: var(--cut);
+  box-shadow: 0 0 18px rgba(0, 240, 255, .22);
+}
+.stage1-media-label {
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 1px;
+  margin-bottom: 8px;
+}
+.stage1-media-frame {
+  position: relative;
+  width: 100%;
+  min-height: 140px;
+  max-height: 280px;
+  background: rgba(2, 6, 12, .85);
+  border: 1px solid rgba(0, 240, 255, .25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: zoom-in;
+  user-select: none;
+}
+.stage1-media-frame img {
+  width: 100%;
+  max-height: 270px;
+  object-fit: contain;
+  display: block;
+}
+.stage1-media-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(5, 10, 16, .85);
+  border: 1px solid var(--cyan);
+  color: var(--cyan);
+  font-size: 18px;
+  z-index: 2;
+  clip-path: none;
+}
+.stage1-media-nav.prev { left: 5px; }
+.stage1-media-nav.next { right: 5px; }
+.stage1-media-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 8px;
+}
+.stage1-media-dots {
+  display: flex;
+  gap: 6px;
+}
+.stage1-media-dot {
+  width: 7px;
+  height: 7px;
+  background: rgba(255,255,255,.2);
+  transform: rotate(45deg);
+  cursor: pointer;
+}
+.stage1-media-dot.active {
+  background: var(--cyan);
+  box-shadow: 0 0 8px var(--cyan);
+}
+.cyber-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 10020;
+  background: rgba(0, 0, 0, .88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  cursor: zoom-out;
+}
+.cyber-lightbox-box {
+  position: relative;
+  max-width: 92vw;
+  max-height: 88vh;
+  padding: 12px;
+  background: rgba(8, 13, 20, .98);
+  border: 1px solid var(--cyan);
+  border-left: 3px solid var(--red);
+  clip-path: var(--cut);
+  box-shadow: 0 0 32px rgba(0,240,255,.35);
+  cursor: default;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cyber-lightbox-box img {
+  max-width: 86vw;
+  max-height: 76vh;
+  object-fit: contain;
+  display: block;
+}
+.cyber-lightbox-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+}
+@media (max-width: 760px) {
+  .stage1-media-float {
+    float: none;
+    width: 100%;
+    margin: 0 0 14px 0;
+  }
+  .stage1-media-frame img {
+    max-height: 240px;
+  }
+}
+.stage1-grid.no-media {
+  grid-template-columns: 1fr;
+}
+.stage1-grid .card {
+  margin-bottom: 0;
+}
+.stage1-media-card {
+  border-left-color: var(--red);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.stage1-media-frame {
+  position: relative;
+  width: 100%;
+  min-height: 160px;
+  background: rgba(2, 6, 12, .85);
+  border: 1px solid rgba(0, 240, 255, .28);
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: zoom-in;
+  user-select: none;
+}
+.stage1-media-frame img {
+  width: 100%;
+  max-height: 360px;
+  object-fit: contain;
+  display: block;
+  transition: transform .2s;
+}
+.stage1-media-frame:hover img {
+  transform: scale(1.02);
+}
+.stage1-media-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(5, 10, 16, .82);
+  border: 1px solid var(--cyan);
+  color: var(--cyan);
+  font-size: 18px;
+  z-index: 2;
+  clip-path: none;
+}
+.stage1-media-nav.prev { left: 6px; }
+.stage1-media-nav.next { right: 6px; }
+.stage1-media-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+.stage1-media-dots {
+  display: flex;
+  gap: 6px;
+}
+.stage1-media-dot {
+  width: 7px;
+  height: 7px;
+  background: rgba(255,255,255,.2);
+  transform: rotate(45deg);
+  cursor: pointer;
+}
+.stage1-media-dot.active {
+  background: var(--cyan);
+  box-shadow: 0 0 8px var(--cyan);
+}
+.cyber-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 10020;
+  background: rgba(0, 0, 0, .88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  cursor: zoom-out;
+}
+.cyber-lightbox-box {
+  position: relative;
+  max-width: 92vw;
+  max-height: 88vh;
+  padding: 10px;
+  background: rgba(8, 13, 20, .98);
+  border: 1px solid var(--cyan);
+  border-left: 3px solid var(--red);
+  clip-path: var(--cut);
+  box-shadow: 0 0 32px rgba(0,240,255,.35);
+  cursor: default;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cyber-lightbox-box img {
+  max-width: 86vw;
+  max-height: 76vh;
+  object-fit: contain;
+  display: block;
+}
+.cyber-lightbox-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+}
+@media (max-width: 760px) {
+  .stage1-grid {
+    grid-template-columns: 1fr;
+  }
+  .stage1-media-frame img {
+    max-height: 260px;
+  }
+}
+/* 教师选词桌面双栏 */
+.teacher-words-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 16px;
+  align-items: start;
+  margin-bottom: 16px;
+}
+.teacher-words-left {
+  min-width: 0;
+}
+.teacher-words-left .card {
+  margin-bottom: 0;
+}
+.teacher-words-right {
+  min-width: 0;
+  position: sticky;
+  top: 12px;
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.teacher-words-right::-webkit-scrollbar {
+  width: 5px;
+}
+.teacher-words-right::-webkit-scrollbar-thumb {
+  background: rgba(0, 240, 255, .35);
+}
+.teacher-words-right h2 {
+  margin-top: 0;
+}
+@media (max-width: 900px) {
+  .teacher-words-layout {
+    grid-template-columns: 1fr;
+  }
+  .teacher-words-right {
+    position: static;
+    max-height: none;
+    overflow-y: visible;
+    padding-right: 0;
+  }
+}
 </style>
 </head>
 <body>
@@ -539,9 +880,36 @@ async function lookupDictionary(word) {
 /* ---------------- AI 配置与调用 ---------------- */
 const AI_CONFIG_KEY = 'wordquest_ai_config_v1';
 const AI_PRESETS = {
-  deepseek: { label: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', hint: '支持浏览器直连，填 Key 即可用。' },
-  doubao: { label: '豆包（火山方舟）', baseUrl: 'https://ark.cn-beijing.volces.com/api/v3', model: 'doubao-pro-32k', hint: '官方禁止浏览器直连，需要填代理地址；模型可填 Model ID 或 Endpoint ID（ep-xxxx）。' },
-  custom: { label: '自定义（OpenAI 兼容）', baseUrl: '', model: '', hint: '填任意 OpenAI 兼容接口的 Base URL 和模型名。' }
+  zhipu: {
+    label: '智谱 GLM（推荐，有免费额度）',
+    baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
+    model: 'glm-4-flash',
+    hint: '推荐 glm-4-flash。通过云端代理调用，无跨域问题。'
+  },
+  deepseek: {
+    label: 'DeepSeek',
+    baseUrl: 'https://api.deepseek.com/v1',
+    model: 'deepseek-chat',
+    hint: '通过云端代理调用，避免浏览器跨域。'
+  },
+  gemini: {
+    label: 'Gemini（OpenAI 兼容）',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    model: 'gemini-2.0-flash',
+    hint: '使用 Gemini API Key，通过云端代理调用。'
+  },
+  doubao: {
+    label: '豆包 / 火山方舟',
+    baseUrl: 'https://ark.cn-beijing.volces.com/api/v3',
+    model: 'doubao-pro-32k',
+    hint: '模型填 Model ID 或 Endpoint ID（ep-xxxx），通过云端代理调用。'
+  },
+  custom: {
+    label: '自定义（OpenAI 兼容）',
+    baseUrl: '',
+    model: '',
+    hint: '填任意 OpenAI 兼容接口的 Base URL 和模型名。'
+  }
 };
 function loadAiConfig() {
   try {
@@ -552,7 +920,7 @@ function loadAiConfig() {
 }
 function saveAiConfig(cfg) { try { localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(cfg)); } catch (e) {} }
 function getAiEffectiveConfig(cfg) {
-  const preset = AI_PRESETS[cfg.provider] || AI_PRESETS.deepseek;
+  const preset = AI_PRESETS[cfg.provider] || AI_PRESETS.zhipu;
   return {
     provider: cfg.provider,
     apiKey: (cfg.apiKey || '').trim(),
@@ -561,58 +929,143 @@ function getAiEffectiveConfig(cfg) {
     proxyUrl: (cfg.proxyUrl || '').trim()
   };
 }
-async function callAIForWord(word, articleSentence, aiCfg) {
-  const eff = getAiEffectiveConfig(aiCfg);
-  if (!eff.apiKey) throw new Error('请先在 AI 设置中填写 API Key');
-  if (!eff.baseUrl) throw new Error('Base URL 为空');
-  if (!eff.model) throw new Error('模型名为空');
-  const correctZh = cleanZhDefinition(word.quiz.options[word.quiz.correctIndex] || '');
-  const prompt = `You are helping an English teacher build vocabulary quiz items for Chinese students.
-Word: ${word.lemma}
-Article sentence: ${articleSentence || '(not provided)'}
-English definition (teacher selected): ${word.englishDefinition || '(not provided)'}
-Chinese correct option (teacher selected): ${correctZh || '(not provided)'}
-Return ONLY a JSON object with shape:
-{"distractors":["中文短释义1","中文短释义2","中文短释义3"],"sentence":"A natural everyday English sentence containing the target word.","targetForm":"the exact form of the word used in the sentence"}
-Rules: distractors 3 Chinese short meanings, 2-6 chars, same POS, related but wrong, not the correct option. sentence 8-14 words natural. targetForm verbatim in sentence.`;
-  const body = {
-    model: eff.model,
-    messages: [
-      { role: 'system', content: 'You output only valid JSON. No markdown fences, no extra text.' },
-      { role: 'user', content: prompt }
-    ],
-    temperature: 0.7,
-    max_tokens: 400
-  };
-  let url = `${eff.baseUrl}/chat/completions`;
-  if (eff.proxyUrl) url = eff.proxyUrl.replace(/\/+$/, '') + '?url=' + encodeURIComponent(url);
-  const resp = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${eff.apiKey}` },
-    body: JSON.stringify(body)
-  });
-  if (!resp.ok) {
-    const txt = await resp.text().catch(() => '');
-    throw new Error(`AI 接口返回 ${resp.status}：${txt.slice(0, 300)}`);
-  }
-  const data = await resp.json();
-  const content = data?.choices?.[0]?.message?.content;
-  if (!content) throw new Error('AI 返回内容为空');
-  let cleaned = String(content).trim().replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim();
-  let parsed;
-  try { parsed = JSON.parse(cleaned); } catch (e) {
-    const m = cleaned.match(/\{[\s\S]*\}/);
-    if (m) parsed = JSON.parse(m[0]);
-    else throw new Error('AI 返回不是合法 JSON：' + cleaned.slice(0, 200));
-  }
-  const distractors = Array.isArray(parsed.distractors) ? parsed.distractors.filter(x => typeof x === 'string' && x.trim()) : [];
-  const sentence = typeof parsed.sentence === 'string' ? parsed.sentence.trim() : '';
-  const targetForm = typeof parsed.targetForm === 'string' && parsed.targetForm.trim() ? parsed.targetForm.trim() : word.lemma;
-  if (distractors.length < 3) throw new Error('AI 返回的干扰项不足 3 个');
-  if (!sentence) throw new Error('AI 返回的句子为空');
-  return { distractors: distractors.slice(0, 3).map(s => s.trim()), sentence, targetForm };
-}
+async function callAIForWord(word, articleSentence, articleFullText, aiCfg) {
+  const bt = String.fromCharCode(96);
 
+  const buildPrompt = (retryNote) => `You are an expert English-Chinese lexicographer building vocabulary quiz items.
+
+Target word/phrase: ${word.lemma}
+Context sentence(s) where it appears:
+${articleSentence || '(not provided)'}
+
+Full article (for topic and difficulty only):
+${articleFullText || '(not provided)'}
+
+Strict workflow:
+1. Determine the target word's POS from its syntactic role in the context sentence.
+   - In "gases that trap heat", "trap" is a VERB (v. to hold/catch heat), NOT a noun.
+   - Never define the target as another noun phrase appearing nearby (e.g. do not define "trap" as a greenhouse gas).
+2. Give the core lexical meaning of the target word/phrase itself, then align it with the context sense.
+3. englishDefinition: concise dictionary style, start with POS abbreviation, 6-16 English words.
+4. correctZh: ONE short accurate Chinese meaning (2-6 Chinese chars) for the target word itself in this context.
+5. distractors: exactly 3 Chinese short meanings (2-6 chars) with SAME POS and semantic field, clearly wrong, not synonyms, not splitting the correct answer.
+6. sentence: 8-14 natural English words using the SAME POS and meaning as the context; match the article's topic and vocabulary level; targetForm must appear verbatim.
+
+Output ONLY valid JSON:
+{
+  "partOfSpeech": "v.",
+  "englishDefinition": "v. to catch or hold something so it cannot escape",
+  "correctZh": "困住",
+  "distractors": ["释放", "吸收", "分散"],
+  "sentence": "Thick clouds can trap heat near the ground during winter.",
+  "targetForm": "trap"
+}
+${retryNote || ''}`;
+
+  async function callOnce(promptText) {
+    const messages = [
+      { role: 'system', content: 'You are a strict lexicographer. Output only valid JSON, no markdown fences, no extra text.' },
+      { role: 'user', content: promptText }
+    ];
+
+    const { data, error } = await supabase.functions.invoke('ai-proxy', {
+      body: { messages, temperature: 0.15, max_tokens: 500 }
+    });
+
+    if (error) {
+      let detail = error.message || String(error);
+      try {
+        const ctx = error.context;
+        if (ctx && typeof ctx.json === 'function') {
+          const j = await ctx.json();
+          if (j?.error) detail = j.error;
+        }
+      } catch (e) {}
+      throw new Error('AI 代理调用失败：' + detail);
+    }
+
+    let content = data?.choices?.[0]?.message?.content;
+    if (!content && typeof data === 'string') {
+      try {
+        const parsedData = JSON.parse(data);
+        content = parsedData?.choices?.[0]?.message?.content;
+      } catch (e) {}
+    }
+    if (!content) throw new Error('AI 返回内容为空');
+
+    let cleaned = String(content).trim()
+      .replace(new RegExp('^' + bt + bt + bt + 'json\\s*', 'i'), '')
+      .replace(new RegExp('^' + bt + bt + bt + '\\s*', 'i'), '')
+      .replace(new RegExp(bt + bt + bt + '$', 'i'), '')
+      .trim();
+
+    let parsed;
+    try {
+      parsed = JSON.parse(cleaned);
+    } catch (e) {
+      const m = cleaned.match(/\{[\s\S]*\}/);
+      if (m) parsed = JSON.parse(m[0]);
+      else throw new Error('AI 返回不是合法 JSON：' + cleaned.slice(0, 200));
+    }
+
+    const pos = String(parsed.partOfSpeech || '').trim();
+    let englishDefinition = String(parsed.englishDefinition || '').trim();
+    if (pos && englishDefinition && !/^[a-zA-Z]+\./.test(englishDefinition)) {
+      englishDefinition = `${pos.endsWith('.') ? pos : pos + '.'} ${englishDefinition}`;
+    }
+
+    let correctZh = cleanZhDefinition(parsed.correctZh || '');
+    if (correctZh.includes(',') || correctZh.includes('，')) correctZh = pickShortZh(correctZh);
+
+    const rawDist = Array.isArray(parsed.distractors) ? parsed.distractors : [];
+    const candidates = [];
+    rawDist.forEach(item => {
+      const s = String(item || '').trim();
+      if (!s) return;
+      if (/[,，;；、]/.test(s)) {
+        s.split(/[,，;；、]+/).map(cleanZhDefinition).forEach(x => { if (x) candidates.push(x); });
+      } else {
+        candidates.push(cleanZhDefinition(s));
+      }
+    });
+
+    const distractors = [];
+    for (const d of candidates) {
+      if (!d || d.length < 2 || d.length > 8) continue;
+      if (d === correctZh) continue;
+      if (d.includes(correctZh) || correctZh.includes(d)) continue;
+      const overlap = [...d].filter(ch => correctZh.includes(ch)).length;
+      if (overlap / Math.max(1, d.length) >= 0.6) continue;
+      if (distractors.includes(d)) continue;
+      distractors.push(d);
+      if (distractors.length === 3) break;
+    }
+
+    const sentence = typeof parsed.sentence === 'string' ? parsed.sentence.trim() : '';
+    const targetForm = typeof parsed.targetForm === 'string' && parsed.targetForm.trim() ? parsed.targetForm.trim() : word.lemma;
+
+    if (!englishDefinition) throw new Error('AI 未返回英文定义');
+    if (!correctZh) throw new Error('AI 未返回中文正确释义');
+    if (distractors.length < 3) throw new Error('AI 返回的干扰项不足 3 个或与答案重复');
+    if (!sentence) throw new Error('AI 返回的句子为空');
+
+    return {
+      partOfSpeech: pos,
+      englishDefinition,
+      correctZh,
+      distractors: distractors.slice(0, 3),
+      sentence,
+      targetForm
+    };
+  }
+
+  try {
+    return await callOnce(buildPrompt(''));
+  } catch (firstErr) {
+    const retryNote = '\n\nIMPORTANT RETRY: Re-check the target word POS in the sentence. Do NOT copy definitions from other nouns in the context. Use valid JSON only.';
+    return await callOnce(buildPrompt(retryNote));
+  }
+}
 /* ---------------- 离线自然场景句生成器 ---------------- */
 function detectPos(word, raw) {
   const w = word.toLowerCase().trim();
@@ -753,6 +1206,14 @@ function generateDictDistractors(word, correctZh) {
 
 /* ---------------- 工具函数 ---------------- */
 function escapeReg(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+function shuffleArray(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
 function tokenize(s) { return s.toLowerCase().replace(/[^a-z0-9'\s]/g, ' ').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean); }
 function editDistance(a, b) {
   const m = a.length, n = b.length;
@@ -770,6 +1231,19 @@ function containsTarget(hyp, target) {
   if (!t.length) return false;
   outer: for (let i = 0; i + t.length <= h.length; i++) {
     for (let j = 0; j < t.length; j++) if (h[i + j] !== t[j]) continue outer;
+    return true;
+  }
+  return false;
+}
+function containsTargetFuzzy(hyp, target) {
+  if (containsTarget(hyp, target)) return true;
+  const h = tokenize(hyp);
+  const t = tokenize(target);
+  if (!t.length) return false;
+  outer: for (let i = 0; i + t.length <= h.length; i++) {
+    for (let j = 0; j < t.length; j++) {
+      if (h[i + j] !== t[j] && editDistance(h[i + j], t[j]) > 1) continue outer;
+    }
     return true;
   }
   return false;
@@ -808,21 +1282,49 @@ function speak(text, onEnd) {
   if (onEnd) u.onend = onEnd;
   window.speechSynthesis.speak(u);
 }
+let activeRecognition = null;
+
+function stopActiveRecognition() {
+  if (activeRecognition) {
+    try { activeRecognition.abort(); } catch (e) {}
+    activeRecognition = null;
+  }
+}
+
 function startSpeech(onResult, onError, durationMs = 15000) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { onError('当前浏览器不支持语音识别。请使用 Chrome / Edge / Safari 15+，并通过 http://localhost 或 HTTPS 打开。'); return; }
+
+  stopActiveRecognition();
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+
+  const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
   const rec = new SR();
-  rec.lang = 'en-US'; rec.interimResults = true; rec.continuous = true; rec.maxAlternatives = 1;
+  activeRecognition = rec;
+
+  rec.lang = 'en-US';
+  rec.interimResults = true;
+  rec.continuous = !isSafari;
+  rec.maxAlternatives = 1;
+
   let done = false, finalText = '', latestText = '', timeoutId = null, silenceId = null;
-  const cleanup = () => { if (timeoutId) clearTimeout(timeoutId); if (silenceId) clearTimeout(silenceId); };
+  const cleanup = () => {
+    if (timeoutId) clearTimeout(timeoutId);
+    if (silenceId) clearTimeout(silenceId);
+    if (activeRecognition === rec) activeRecognition = null;
+  };
   const finish = (reason) => {
     if (done) return;
-    done = true; cleanup();
+    done = true;
+    cleanup();
     try { rec.stop(); } catch (e) {}
     const text = (latestText || finalText).trim();
-    if (text) onResult(text); else onError(reason || '没有检测到语音。');
+    if (text) onResult(text);
+    else onError(reason || '没有检测到语音。');
   };
+
   rec.onresult = (e) => {
+    if (done) return;
     let interim = '';
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const t = e.results[i][0].transcript;
@@ -830,30 +1332,36 @@ function startSpeech(onResult, onError, durationMs = 15000) {
       else interim += t;
     }
     latestText = (finalText + interim).trim();
-    if (finalText.trim()) {
+    if (latestText) {
       if (silenceId) clearTimeout(silenceId);
-      silenceId = setTimeout(() => finish('识别完成'), 1500);
+      silenceId = setTimeout(() => finish('识别完成'), 1800);
     }
   };
+
   rec.onerror = (e) => {
     if (done) return;
-    done = true; cleanup();
+    done = true;
+    cleanup();
     let msg;
     if (e.error === 'no-speech') msg = '没有检测到语音。请点击后立即朗读，并检查麦克风。';
     else if (e.error === 'audio-capture') msg = '无法捕获音频。请检查麦克风是否被占用。';
     else if (e.error === 'not-allowed') msg = '麦克风/语音识别权限被拒绝。';
+    else if (e.error === 'service-not-allowed') msg = '当前浏览器或网络不允许语音识别（service-not-allowed）。已可切换为打字听写。';
     else if (e.error === 'network') msg = '语音识别服务不可达（network）。请检查网络/代理。';
     else if (e.error === 'aborted') return;
     else msg = '语音识别出错：' + e.error;
     onError(msg);
   };
+
   rec.onend = () => {
     cleanup();
     if (done) return;
     done = true;
     const text = (latestText || finalText).trim();
-    if (text) onResult(text); else onError('没有检测到语音。');
+    if (text) onResult(text);
+    else onError('没有检测到语音。');
   };
+
   timeoutId = setTimeout(() => { if (!done) finish('达到最长录音时间。'); }, durationMs);
   try { rec.start(); } catch (err) { cleanup(); onError('无法启动麦克风：' + err.message); }
 }
@@ -893,7 +1401,9 @@ const DEFAULT_ARTICLES = [{
     'I would then try either brown, blue, or green, and always get in, then I would go to their house and send all of their furniture and decorations to my own accounts.',
     'And if I didn’t want it, I could sell it for money.'
   ],
-  is_published: true
+  is_published: true,
+  tags: ['示例', '网络'],
+  images: [],
 }];
 const A = DEFAULT_ARTICLE_ID;
 const DEFAULT_WORDS = [
@@ -1042,6 +1552,31 @@ async function uploadAvatar(file, userId) {
   return url;
 }
 
+async function uploadArticleImage(file) {
+  if (!file) return null;
+  if (!file.type.startsWith('image/')) throw new Error('请选择图片文件');
+  const bitmap = await new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('图片读取失败'));
+    img.src = URL.createObjectURL(file);
+  });
+  const maxSide = 1200;
+  let w = bitmap.width, h = bitmap.height;
+  if (w > h) { if (w > maxSide) { h = Math.round(h * maxSide / w); w = maxSide; } }
+  else { if (h > maxSide) { w = Math.round(w * maxSide / h); h = maxSide; } }
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, w, h);
+  URL.revokeObjectURL(bitmap.src);
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+  if (!blob) throw new Error('图片压缩失败');
+  const path = `article_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`;
+  const { error } = await supabase.storage.from('article-images').upload(path, blob, { upsert: true, contentType: 'image/jpeg' });
+  if (error) throw error;
+  const { data } = supabase.storage.from('article-images').getPublicUrl(path);
+  return data.publicUrl;
+}
 /* ---------------- 登录/注册页 ---------------- */
 function AuthScreen({ onAuth }) {
   const [mode, setMode] = useState('student'); // student | teacher
@@ -1151,14 +1686,142 @@ function AuthScreen({ onAuth }) {
 
 /* ---------------- 首页 ---------------- */
 function Home({ state, update, go, profile, isTeacher, onAvatarChange, onSeed, onRefresh, cloudBusy }) {
+  const [search, setSearch] = useState('');
+  const [selectedTag, setSelectedTag] = useState('全部');
+  const [sortOrder, setSortOrder] = useState('desc');
+
+  const marks = state.marks || {};
   const passedCount = Object.values(state.progress).filter(p => p.passed).length;
   const rank = rankOf(passedCount);
-  const visibleArticles = isTeacher ? state.articles : state.articles.filter(a => a.is_published);
+
+  const baseArticles = isTeacher
+    ? state.articles
+    : state.articles.filter(a => a.is_published);
+
+  const allTags = [...new Set(baseArticles.flatMap(a => a.tags || []))];
+  const activeTag = selectedTag === '全部' || allTags.includes(selectedTag) ? selectedTag : '全部';
+
+  const q = search.trim().toLowerCase();
+  const filteredArticles = [...baseArticles]
+    .filter(a => !q || (a.title || '').toLowerCase().includes(q))
+    .filter(a => activeTag === '全部' || (a.tags || []).includes(activeTag))
+    .sort((a, b) => {
+      const ta = articleTime(a), tb = articleTime(b);
+      return sortOrder === 'desc' ? tb - ta : ta - tb;
+    });
+
+  function getMarkObj(aid) {
+    const m = marks[aid];
+    if (typeof m === 'boolean') return { marked: m, stage: 'stage1', stage2_passed: [], stage3_passed: [] };
+    return {
+      marked: !!m?.marked,
+      stage: m?.stage || 'stage1',
+      stage2_passed: Array.isArray(m?.stage2_passed) ? m.stage2_passed : [],
+      stage3_passed: Array.isArray(m?.stage3_passed) ? m.stage3_passed : []
+    };
+  }
+
+    function articleStats(a) {
+    const words = state.words.filter(w => w.occurrences.some(o => o.articleId === a.id));
+    const total = words.length;
+    const chal = state.challenges?.[a.id] || {};
+    const stage1Passed = words.filter(w => chal[w.id]?.status === 'passed').length;
+
+    const m = getMarkObj(a.id);
+    const s2set = new Set(m.stage2_passed);
+    const s3set = new Set(m.stage3_passed);
+    const stage2Passed = words.filter(w => s2set.has(w.id)).length;
+    const stage3Passed = words.filter(w => s3set.has(w.id)).length;
+    const masteredGlobal = words.filter(w => state.progress[w.id]?.passed).length;
+
+    const stage = m.stage || 'stage1';
+    const isAfterStage1 = stage === 'stage2' || stage === 'stage3';
+
+    // 进入第二/三关后，第一关未选词已默认放弃，实际参与后续关卡的词数 = stage1Passed
+    const activeTotal = isAfterStage1 && stage1Passed > 0 ? stage1Passed : total;
+    const selectedCount = stage1Passed;
+
+    const isMarked = m.marked;
+    const hasSessionProgress = stage1Passed > 0 || stage2Passed > 0 || stage3Passed > 0 || stage !== 'stage1' || Object.keys(chal).length > 0;
+    const isCompleted = stage === 'stage3' && stage1Passed > 0 && stage3Passed >= stage1Passed;
+    const isInProgress = !isCompleted && hasSessionProgress;
+
+    return {
+      words,
+      total,
+      activeTotal,
+      selectedCount,
+      stage1Passed,
+      stage2Passed,
+      stage3Passed,
+      mastered: stage3Passed,
+      masteredGlobal,
+      isCompleted,
+      isInProgress,
+      isMarked,
+      stage
+    };
+  }
+
+  const resumeList = filteredArticles.filter(a => {
+    const st = articleStats(a);
+    return st.isMarked || st.isInProgress;
+  });
+
+  function progressText(a, st) {
+    const base = `${a.sentences.length} 句 · 已选 ${st.selectedCount}/${st.total} 词`;
+    if (st.stage === 'stage1') {
+      return `${base} · 第一关 ${st.stage1Passed}/${st.total}`;
+    }
+    return `${base} · 第二关 ${st.stage2Passed}/${st.activeTotal} · 第三关 ${st.stage3Passed}/${st.activeTotal}`;
+  }
 
   async function replay(articleId) {
-    if (!(await cyberConfirm('重刷会重置本篇文章第一关的挑战状态。已通过的单词不会重复计入段位积分，未通过的单词通过后会计入。确定重刷吗？'))) return;
-    update(s => ({ ...s, challenges: { ...s.challenges, [articleId]: {} } }));
+    const ok = await cyberConfirm('重刷会重置本篇文章的关卡状态（回到第一关重新选词）。已掌握的单词不会重复计入段位积分，确定重刷吗？');
+    if (!ok) return;
+    update(s => {
+      const oldMark = typeof s.marks?.[articleId] === 'object' ? s.marks[articleId] : null;
+      const nextMarks = { ...(s.marks || {}) };
+      nextMarks[articleId] = {
+        marked: !!oldMark?.marked,
+        stage: 'stage1',
+        stage2_passed: [],
+        stage3_passed: []
+      };
+      return {
+        ...s,
+        challenges: { ...s.challenges, [articleId]: {} },
+        marks: nextMarks
+      };
+    });
     go({ name: 'stage1', articleId });
+  }
+
+  function toggleMark(articleId) {
+    update(s => {
+      const cur = typeof s.marks?.[articleId] === 'object'
+        ? s.marks[articleId]
+        : { marked: false, stage: 'stage1', stage2_passed: [], stage3_passed: [] };
+      const nextMarks = {
+        ...(s.marks || {}),
+        [articleId]: { ...cur, marked: !cur.marked }
+      };
+      return { ...s, marks: nextMarks };
+    });
+  }
+
+  function resumeArticle(a) {
+    const st = articleStats(a);
+    if (st.total === 0) return;
+    if (st.stage === 'stage3' && st.stage1Passed > 0) {
+      go({ name: 'stage3', articleId: a.id });
+      return;
+    }
+    if (st.stage === 'stage2' && st.stage1Passed > 0) {
+      go({ name: 'stage2', articleId: a.id });
+      return;
+    }
+    go({ name: 'stage1', articleId: a.id });
   }
 
   return (
@@ -1197,8 +1860,87 @@ function Home({ state, update, go, profile, isTeacher, onAvatarChange, onSeed, o
         )}
       </div>
 
-            <h2>{isTeacher ? '文章列表（学生端仅显示已发布）' : '学生：选择文章开始试炼'}</h2>
-      {visibleArticles.length === 0 && (
+      {resumeList.length > 0 && (
+        <div className="card" style={{ borderLeftColor: '#f59e0b' }}>
+          <h3 style={{ margin: 0 }}>★ 待继续 ({resumeList.length})</h3>
+          {resumeList.map(a => {
+            const st = articleStats(a);
+            return (
+              <div key={a.id} className="row" style={{ justifyContent: 'space-between', padding: '8px 0', borderTop: '1px dashed rgba(0,240,255,.15)' }}>
+                <div>
+                  <div style={{ fontWeight: 700 }}>
+                    {a.title}
+                    {st.isMarked && <span style={{ color: '#ffb800', marginLeft: 6 }}>★</span>}
+                    {st.isCompleted && <span className="tag green">已掌握</span>}
+                  </div>
+                  <div className="muted">
+                    {progressText(a, st)}
+                  </div>
+                </div>
+                <div className="row" style={{ gap: 8 }}>
+                  {st.isMarked && (
+                    <button
+                      className="ghost small"
+                      title="取消星标"
+                      onClick={() => toggleMark(a.id)}
+                      style={{ color: '#ffb800', fontSize: 16, padding: '4px 8px' }}
+                    >
+                      ★
+                    </button>
+                  )}
+                  <button className="small" onClick={() => resumeArticle(a)}>
+                    {st.stage === 'stage3' ? '继续第三关' : st.stage === 'stage2' ? '继续第二关' : '继续试炼'}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <h2>{isTeacher ? '文章列表（学生端仅显示已发布）' : '学生：选择文章开始试炼'}</h2>
+
+      <div className="card">
+        <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
+          <input
+            type="text"
+            placeholder="搜索文章标题..."
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            style={{ flex: 1, minWidth: 180 }}
+          />
+          <button
+            className="ghost small"
+            onClick={() => setSortOrder(o => (o === 'desc' ? 'asc' : 'desc'))}
+          >
+            {sortOrder === 'desc' ? '排序：最新在前 ↓' : '排序：最早在前 ↑'}
+          </button>
+          <button className="ghost small" onClick={onRefresh} disabled={cloudBusy}>
+            {cloudBusy ? '同步中…' : '刷新云端数据'}
+          </button>
+        </div>
+
+        <div className="row" style={{ gap: 6 }}>
+          <span className="muted">标签筛选：</span>
+          <button
+            className={'small ' + (activeTag === '全部' ? '' : 'ghost')}
+            onClick={() => setSelectedTag('全部')}
+          >
+            全部
+          </button>
+          {allTags.map(t => (
+            <button
+              key={t}
+              className={'small ' + (activeTag === t ? '' : 'ghost')}
+              onClick={() => setSelectedTag(prev => (prev === t ? '全部' : t))}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {baseArticles.length === 0 && (
         <div className="card">
           <div className="muted">云端还没有已发布的文章。</div>
           {isTeacher && (
@@ -1208,24 +1950,42 @@ function Home({ state, update, go, profile, isTeacher, onAvatarChange, onSeed, o
           )}
         </div>
       )}
-      {visibleArticles.map(a => {
-        const all = state.words.filter(w => w.occurrences.some(o => o.articleId === a.id));
-        const passed = passedWordsOf(state, a.id).length;
+
+      {baseArticles.length > 0 && filteredArticles.length === 0 && (
+        <div className="card">
+          <div className="muted">没有匹配当前搜索或标签的文章。</div>
+        </div>
+      )}
+
+      {filteredArticles.map(a => {
+        const st = articleStats(a);
         return (
           <div className="card" key={a.id}>
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <div>
                 <h3 style={{ margin: 0 }}>
                   {a.title}
+                  {st.isCompleted && <span className="tag green">已掌握</span>}
                   {isTeacher && (
                     <span className={'tag ' + (a.is_published ? 'green' : 'gray')}>
                       {a.is_published ? '已发布' : '草稿隐藏'}
                     </span>
                   )}
                 </h3>
-                <div className="muted">{a.sentences.length} 句 · {all.length} 个选词 · 已通过 {passed}</div>
+                <div className="muted">
+                  {progressText(a, st)}
+                  {(a.tags || []).length > 0 && ` · ${a.tags.join(' / ')}`}
+                </div>
               </div>
               <div className="row" style={{ gap: 8 }}>
+                <button
+                  className="ghost small"
+                  title="星标"
+                  onClick={() => toggleMark(a.id)}
+                  style={{ color: st.isMarked ? '#ffb800' : undefined, fontSize: 16, padding: '4px 8px' }}
+                >
+                  {st.isMarked ? '★' : '☆'}
+                </button>
                 {isTeacher && (
                   <button
                     className="ghost small"
@@ -1237,8 +1997,12 @@ function Home({ state, update, go, profile, isTeacher, onAvatarChange, onSeed, o
                     {a.is_published ? '隐藏' : '发布'}
                   </button>
                 )}
-                {passed > 0 && <button className="ghost" onClick={() => replay(a.id)}>重刷</button>}
-                <button disabled={all.length === 0} onClick={() => go({ name: 'stage1', articleId: a.id })}>开始试炼</button>
+                {(st.stage1Passed > 0 || st.mastered > 0) && (
+                  <button className="ghost" onClick={() => replay(a.id)}>重刷</button>
+                )}
+                <button disabled={st.total === 0} onClick={() => resumeArticle(a)}>
+                  {st.stage === 'stage3' ? '继续第三关' : st.stage === 'stage2' ? '继续第二关' : st.isInProgress ? '继续试炼' : '开始试炼'}
+                </button>
               </div>
             </div>
           </div>
@@ -1259,10 +2023,6 @@ function Home({ state, update, go, profile, isTeacher, onAvatarChange, onSeed, o
           </div>
         </>
       )}
-
-      <div className="row" style={{ marginTop: 8 }}>
-        <button className="ghost small" onClick={onRefresh} disabled={cloudBusy}>{cloudBusy ? '同步中…' : '刷新云端数据'}</button>
-      </div>
     </div>
   );
 }
@@ -1342,12 +2102,64 @@ function parseSentences(text) {
     .map(s => s.replace(/\s+/g, ' ').trim())
     .filter(Boolean);
 }
+function parseTags(input) {
+  if (Array.isArray(input)) input = input.join(',');
+  return [...new Set(
+    String(input || '')
+      .split(/[,，、;；\s]+/)
+      .map(s => s.trim())
+      .filter(Boolean)
+  )];
+}
+
+function articleTime(a) {
+  if (a?.created_at) {
+    const t = new Date(a.created_at).getTime();
+    if (!Number.isNaN(t)) return t;
+  }
+  const m = String(a?.id || '').match(/^a(\d+)$/);
+  if (m) return Number(m[1]);
+  return 0;
+}
 function Teacher({ state, update, go }) {
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
+  const [tags, setTags] = useState('');
+  const [images, setImages] = useState([]);
   const [editingId, setEditingId] = useState(null);
   const [editTitle, setEditTitle] = useState('');
   const [editText, setEditText] = useState('');
+  const [editTags, setEditTags] = useState('');
+  const [editImages, setEditImages] = useState([]);
+  const [uploadingImg, setUploadingImg] = useState(false);
+
+  const allExistingTags = [...new Set((state.articles || []).flatMap(a => a.tags || []))];
+
+  function toggleTagInput(tag, current, setter) {
+    const list = parseTags(current);
+    const next = list.includes(tag) ? list.filter(x => x !== tag) : [...list, tag];
+    setter(next.join(', '));
+  }
+
+  async function uploadTeacherImages(e, currentList, setList) {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!files.length) return;
+    const remain = 2 - currentList.length;
+    if (remain <= 0) { alert('每篇文章最多 2 张图片'); return; }
+    setUploadingImg(true);
+    try {
+      const chosen = files.slice(0, remain);
+      for (const f of chosen) {
+        const url = await uploadArticleImage(f);
+        if (url) setList(prev => (prev.length >= 2 ? prev : [...prev, url]));
+      }
+    } catch (err) {
+      alert('图片上传失败：' + (err.message || err));
+    } finally {
+      setUploadingImg(false);
+    }
+  }
 
   function addArticle() {
     if (!title.trim() || !text.trim()) return alert('请填写标题和正文');
@@ -1356,9 +2168,20 @@ function Teacher({ state, update, go }) {
     const id = 'a' + Date.now();
     update(s => ({
       ...s,
-      articles: [...s.articles, { id, title: title.trim(), sentences, is_published: false }]
+      articles: [
+        ...s.articles,
+        {
+          id,
+          title: title.trim(),
+          sentences,
+          is_published: false,
+          tags: parseTags(tags),
+          images: images.slice(0, 2),
+          created_at: new Date().toISOString()
+        }
+      ]
     }));
-    setTitle(''); setText('');
+    setTitle(''); setText(''); setTags(''); setImages([]);
     alert('文章已添加为草稿隐藏，选好单词后再点“发布”。');
   }
 
@@ -1366,6 +2189,8 @@ function Teacher({ state, update, go }) {
     setEditingId(a.id);
     setEditTitle(a.title);
     setEditText((a.sentences || []).join('\n'));
+    setEditTags((a.tags || []).join(', '));
+    setEditImages(Array.isArray(a.images) ? [...a.images] : []);
   }
 
   function saveEdit(id) {
@@ -1374,18 +2199,45 @@ function Teacher({ state, update, go }) {
     if (!sentences.length) return alert('没有识别到句子，请检查标点。');
     update(s => ({
       ...s,
-      articles: s.articles.map(a => a.id === id ? { ...a, title: editTitle.trim(), sentences } : a)
+      articles: s.articles.map(a =>
+        a.id === id
+          ? { ...a, title: editTitle.trim(), sentences, tags: parseTags(editTags), images: editImages.slice(0, 2) }
+          : a
+      )
     }));
     setEditingId(null);
-    alert('文章已保存。如句子顺序变化，请进入“选择单词”检查选词位置。');
+    alert('文章已保存。如句子顺序或数量大幅变化，请进入“选择单词”检查选词位置。');
   }
 
   function togglePublish(id) {
     update(s => ({
       ...s,
-      articles: s.articles.map(a => a.id === id ? { ...a, is_published: !a.is_published } : a)
+      articles: s.articles.map(a =>
+        a.id === id ? { ...a, is_published: !a.is_published } : a
+      )
     }));
   }
+
+  async function deleteArticle(articleId, articleTitle) {
+    const ok = await cyberConfirm(`确定删除整篇文章「${articleTitle}」吗？\n删除后不可恢复，文章下已选的单词也会一并移除。`);
+    if (!ok) return;
+    update(s => {
+      const articles = (s.articles || []).filter(a => a.id !== articleId);
+      const words = (s.words || []).map(w => ({
+        ...w,
+        occurrences: (w.occurrences || []).filter(o => o.articleId !== articleId)
+      })).filter(w => w.occurrences.length > 0);
+      const challenges = { ...(s.challenges || {}) };
+      delete challenges[articleId];
+      const marks = { ...(s.marks || {}) };
+      delete marks[articleId];
+      return { ...s, articles, words, challenges, marks };
+    });
+    setEditingId(null);
+    alert('文章已删除。');
+  }
+
+  const sortedArticles = [...(state.articles || [])].sort((a, b) => articleTime(b) - articleTime(a));
 
   return (
     <div>
@@ -1393,8 +2245,10 @@ function Teacher({ state, update, go }) {
         <h2 style={{ margin: 0 }}>教师端 · 文章</h2>
         <button className="ghost" onClick={() => go({ name: 'home' })}>返回首页</button>
       </div>
-      {state.articles.map(a => {
+
+      {sortedArticles.map(a => {
         const words = state.words.filter(w => w.occurrences.some(o => o.articleId === a.id));
+        const isEditing = editingId === a.id;
         return (
           <div className="card" key={a.id}>
             <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -1405,33 +2259,55 @@ function Teacher({ state, update, go }) {
                     {a.is_published ? '已发布' : '草稿隐藏'}
                   </span>
                 </h3>
-                <div className="muted" style={{ marginTop: 4 }}>{a.sentences.length} 句 · 已选 {words.length} 词</div>
+                <div className="muted" style={{ marginTop: 4 }}>
+                  {a.sentences.length} 句 · 已选 {words.length} 词
+                  {(a.tags || []).length > 0 && ` · 标签：${a.tags.join(' / ')}`}
+                  {(a.images || []).length > 0 && ` · 配图 ${a.images.length} 张`}
+                </div>
               </div>
               <div className="row" style={{ gap: 8 }}>
-                <button className="ghost small" onClick={() => togglePublish(a.id)}>
-                  {a.is_published ? '隐藏' : '发布'}
-                </button>
-                <button className="ghost small" onClick={() => editingId === a.id ? setEditingId(null) : startEdit(a)}>
-                  {editingId === a.id ? '收起编辑' : '编辑排版'}
-                </button>
+                <button className="ghost small" onClick={() => togglePublish(a.id)}>{a.is_published ? '隐藏' : '发布'}</button>
+                <button className="ghost small" onClick={() => (isEditing ? setEditingId(null) : startEdit(a))}>{isEditing ? '收起修改' : '修改'}</button>
                 <button onClick={() => go({ name: 'teacher-words', articleId: a.id })}>选择单词</button>
               </div>
             </div>
 
-            {editingId === a.id && (
+            {isEditing && (
               <div style={{ marginTop: 14 }}>
-                <div className="help-text">修改标题或正文排版；保存后学生端不会立刻看到，直到点“发布”。</div>
-                <input type="text" value={editTitle} onChange={e => setEditTitle(e.target.value)} style={{ marginBottom: 10 }} />
-                <textarea
-                  value={editText}
-                  onChange={e => setEditText(e.target.value)}
-                  rows={12}
-                  style={{ minHeight: 260, marginBottom: 10 }}
-                  placeholder="可调整换行与段落；按 . ! ? 自动切句"
-                />
-                <div className="row">
-                  <button className="ok small" onClick={() => saveEdit(a.id)}>保存修改</button>
-                  <button className="ghost small" onClick={() => setEditingId(null)}>取消</button>
+                <input type="text" placeholder="文章标题" value={editTitle} onChange={e => setEditTitle(e.target.value)} style={{ marginBottom: 10 }} />
+                <input type="text" placeholder="标签（用逗号分隔，如：科技, 生活）" value={editTags} onChange={e => setEditTags(e.target.value)} style={{ marginBottom: 8 }} />
+                {allExistingTags.length > 0 && (
+                  <div className="row" style={{ gap: 6, marginBottom: 10 }}>
+                    <span className="muted">已有标签：</span>
+                    {allExistingTags.map(t => (
+                      <button key={t} type="button" className={'small ' + (parseTags(editTags).includes(t) ? '' : 'ghost')} onClick={() => toggleTagInput(t, editTags, setEditTags)}>{t}</button>
+                    ))}
+                  </div>
+                )}
+
+                <div className="help-text">文章配图（最多 2 张，第一关学生可见）</div>
+                <div className="row" style={{ gap: 10, marginBottom: 10 }}>
+                  {editImages.map((url, idx) => (
+                    <div className="article-img-preview" key={idx}>
+                      <img src={url} alt="preview" />
+                      <button type="button" className="danger small" onClick={() => setEditImages(list => list.filter((_, i) => i !== idx))}>移除</button>
+                    </div>
+                  ))}
+                  {editImages.length < 2 && (
+                    <label className="ghost small" style={{ cursor: 'pointer', padding: '8px 12px', border: '1px solid var(--cyan)' }}>
+                      {uploadingImg ? '上传中…' : `上传图片 (${editImages.length}/2)`}
+                      <input type="file" accept="image/*" multiple style={{ display: 'none' }} disabled={uploadingImg} onChange={e => uploadTeacherImages(e, editImages, setEditImages)} />
+                    </label>
+                  )}
+                </div>
+
+                <textarea value={editText} onChange={e => setEditText(e.target.value)} rows={14} style={{ minHeight: 300, marginBottom: 10 }} />
+                <div className="row" style={{ justifyContent: 'space-between' }}>
+                  <div className="row" style={{ gap: 8 }}>
+                    <button className="ok small" onClick={() => saveEdit(a.id)}>保存修改</button>
+                    <button className="ghost small" onClick={() => setEditingId(null)}>取消</button>
+                  </div>
+                  <button className="danger small" onClick={() => deleteArticle(a.id, a.title)}>删除整篇文章</button>
                 </div>
               </div>
             )}
@@ -1443,13 +2319,33 @@ function Teacher({ state, update, go }) {
       <div className="card">
         <div className="help-text">新文章默认“草稿隐藏”，学生端看不到；选好词、调好排版后再点“发布”。</div>
         <input type="text" placeholder="文章标题" value={title} onChange={e => setTitle(e.target.value)} style={{ marginBottom: 10 }} />
-        <textarea
-          placeholder="粘贴英文正文，支持换行与段落，按 . ! ? 自动切句"
-          value={text}
-          onChange={e => setText(e.target.value)}
-          rows={12}
-          style={{ minHeight: 260, marginBottom: 10 }}
-        />
+        <input type="text" placeholder="标签（用逗号分隔，如：科技, 生活）" value={tags} onChange={e => setTags(e.target.value)} style={{ marginBottom: 8 }} />
+        {allExistingTags.length > 0 && (
+          <div className="row" style={{ gap: 6, marginBottom: 10 }}>
+            <span className="muted">已有标签：</span>
+            {allExistingTags.map(t => (
+              <button key={t} type="button" className={'small ' + (parseTags(tags).includes(t) ? '' : 'ghost')} onClick={() => toggleTagInput(t, tags, setTags)}>{t}</button>
+            ))}
+          </div>
+        )}
+
+        <div className="help-text">文章配图（最多 2 张，第一关学生可见）</div>
+        <div className="row" style={{ gap: 10, marginBottom: 10 }}>
+          {images.map((url, idx) => (
+            <div className="article-img-preview" key={idx}>
+              <img src={url} alt="preview" />
+              <button type="button" className="danger small" onClick={() => setImages(list => list.filter((_, i) => i !== idx))}>移除</button>
+            </div>
+          ))}
+          {images.length < 2 && (
+            <label className="ghost small" style={{ cursor: 'pointer', padding: '8px 12px', border: '1px solid var(--cyan)' }}>
+              {uploadingImg ? '上传中…' : `上传图片 (${images.length}/2)`}
+              <input type="file" accept="image/*" multiple style={{ display: 'none' }} disabled={uploadingImg} onChange={e => uploadTeacherImages(e, images, setImages)} />
+            </label>
+          )}
+        </div>
+
+        <textarea placeholder="粘贴英文正文，支持换行与段落，按 . ! ? 自动切句" value={text} onChange={e => setText(e.target.value)} rows={14} style={{ minHeight: 300, marginBottom: 10 }} />
         <button onClick={addArticle}>添加文章（草稿隐藏）</button>
       </div>
     </div>
@@ -1464,11 +2360,38 @@ function TeacherWords({ state, update, articleId, go }) {
   const [dictUi, setDictUi] = useState({ loaded: dictLoadedInfo.loaded, name: dictLoadedInfo.name, count: dictLoadedInfo.count, loading: false, error: '' });
   const [aiCfg, setAiCfg] = useState(loadAiConfig);
   const [aiUi, setAiUi] = useState({ wordId: null, loading: false, error: '', lastSource: '' });
-  const [phraseMode, setPhraseMode] = useState(false);
-  const [phraseStart, setPhraseStart] = useState(null);
+
   const [articleEditOpen, setArticleEditOpen] = useState(false);
   const [articleEditTitle, setArticleEditTitle] = useState(article?.title || '');
   const [articleEditText, setArticleEditText] = useState((article?.sentences || []).join('\n'));
+
+  const [phraseMode, setPhraseMode] = useState(false);
+  const [senseMode, setSenseMode] = useState(false);
+  const [phraseStart, setPhraseStart] = useState(null);
+
+  useEffect(() => {
+    (async () => {
+      const { data, error } = await supabase.from('ai_config').select('*').eq('id', 1).maybeSingle();
+      if (error) {
+        console.error('读取 AI 配置失败', error);
+        return;
+      }
+      if (data) {
+        const fallbackPreset = AI_PRESETS.zhipu || AI_PRESETS.deepseek || { baseUrl: '', model: '' };
+        const preset = AI_PRESETS[data.provider] || fallbackPreset;
+        const cfg = {
+          provider: data.provider || 'zhipu',
+          apiKey: data.api_key || '',
+          model: data.model || preset.model,
+          baseUrl: data.base_url || preset.baseUrl,
+          proxyUrl: data.proxy_url || ''
+        };
+        setAiCfg(cfg);
+        saveAiConfig(cfg);
+      }
+    })();
+  }, []);
+
   if (!article) return <div>文章不存在</div>;
   const wordsHere = state.words.filter(w => w.occurrences.some(o => o.articleId === articleId));
 
@@ -1476,6 +2399,31 @@ function TeacherWords({ state, update, articleId, go }) {
     const next = { ...aiCfg, ...patch };
     setAiCfg(next);
     saveAiConfig(next);
+
+    const fallbackPreset = AI_PRESETS.zhipu || AI_PRESETS.deepseek || { baseUrl: '', model: '' };
+    const preset = AI_PRESETS[next.provider] || fallbackPreset;
+    const payload = {
+      id: 1,
+      provider: next.provider || 'zhipu',
+      base_url: (next.baseUrl || preset.baseUrl || '').replace(/\/+$/, ''),
+      model: (next.model || preset.model || '').trim(),
+      api_key: (next.apiKey || '').trim(),
+      proxy_url: next.proxyUrl || '',
+      updated_at: new Date().toISOString()
+    };
+
+    supabase.from('ai_config').upsert(payload).then(({ error }) => {
+      if (error) console.error('AI 配置保存云端失败', error);
+    });
+  }
+
+  function shuffleArr(arr) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
   }
 
   async function handleDictFile(e) {
@@ -1493,7 +2441,7 @@ function TeacherWords({ state, update, articleId, go }) {
     } finally { e.target.value = ''; }
   }
 
-    function splitSentenceTokens(s) {
+  function splitSentenceTokens(s) {
     const tokens = [];
     const re = /([A-Za-z0-9\u2019'-]+)|(\s+)|([^A-Za-z0-9\u2019'\-\s]+)/g;
     let m, wordIdx = 0;
@@ -1544,11 +2492,15 @@ function TeacherWords({ state, update, articleId, go }) {
 
   function occurrenceOf(wordId, sentenceIndex, form, nth) {
     return state.words.find(w => w.id === wordId)?.occurrences.find(
-      o => o.articleId === articleId && o.sentenceIndex === sentenceIndex && o.form === form && o.nth === nth
+      o => o.articleId === articleId && o.sentenceIndex === sentenceIndex && o.form.toLowerCase() === form.toLowerCase() && o.nth === nth
     );
   }
 
-    function toggleOccurrence(si, start, end, rawText) {
+  function removeWord(wordId) {
+    update(s => ({ ...s, words: s.words.filter(w => w.id !== wordId) }));
+  }
+
+  function toggleOccurrence(si, start, end, rawText) {
     const sentence = article.sentences[si];
     const form = cleanPhraseForm(rawText).toLowerCase();
     if (!form) return;
@@ -1565,7 +2517,7 @@ function TeacherWords({ state, update, articleId, go }) {
           return {
             ...w,
             occurrences: w.occurrences.filter(
-              o => !(o.articleId === articleId && o.sentenceIndex === si && o.form === form && o.nth === nth)
+              o => !(o.articleId === articleId && o.sentenceIndex === si && o.form.toLowerCase() === form && o.nth === nth)
             )
           };
         }).filter(w => w.occurrences.length > 0);
@@ -1595,6 +2547,64 @@ function TeacherWords({ state, update, articleId, go }) {
     });
   }
 
+  function toggleSingleOccurrence(si, tok) {
+    const sentence = article.sentences[si];
+    const rawText = sentence.slice(tok.start, tok.end);
+    const form = cleanPhraseForm(rawText).toLowerCase();
+    if (!form) return;
+    const lemma = form;
+    const leading = rawText.match(/^[^A-Za-z0-9]*/)?.[0].length || 0;
+    const actualStart = tok.start + leading;
+    const nth = findNthForForm(sentence, form, actualStart);
+
+    update(s => {
+      let owner = null;
+      for (const w of s.words) {
+        if (w.occurrences.some(o => o.articleId === articleId && o.sentenceIndex === si && o.form.toLowerCase() === lemma && o.nth === nth)) {
+          owner = w;
+          break;
+        }
+      }
+
+      if (owner) {
+        const remaining = owner.occurrences.filter(
+          o => !(o.articleId === articleId && o.sentenceIndex === si && o.form.toLowerCase() === lemma && o.nth === nth)
+        );
+        if (remaining.length === 0) {
+          return { ...s, words: s.words.filter(w => w.id !== owner.id) };
+        }
+        return { ...s, words: s.words.map(w => w.id === owner.id ? { ...w, occurrences: remaining } : w) };
+      }
+
+      const existingSpans = [];
+      s.words.forEach(w => {
+        w.occurrences.filter(o => o.articleId === articleId && o.sentenceIndex === si).forEach(o => {
+          const pos = findOccurrence(sentence, o.form, o.nth);
+          if (pos) existingSpans.push({ start: pos.start, end: pos.end });
+        });
+      });
+      if (existingSpans.some(sp => tok.start < sp.end && tok.end > sp.start)) return s;
+
+      let newId = lemma;
+      if (s.words.some(w => w.id === lemma)) {
+        let n = 2;
+        while (s.words.some(w => w.id === `${lemma}__${n}`)) n++;
+        newId = `${lemma}__${n}`;
+      }
+
+      const occ = { articleId, sentenceIndex: si, form, nth };
+      const newWord = {
+        id: newId,
+        lemma,
+        englishDefinition: '',
+        occurrences: [occ],
+        quiz: { options: ['', '', '', ''], correctIndex: 0 },
+        generated: { sentence: '', targetForm: form }
+      };
+      return { ...s, words: [...s.words, newWord] };
+    });
+  }
+
   function toggleWordAll(si, tok) {
     const sentence = article.sentences[si];
     const rawText = sentence.slice(tok.start, tok.end);
@@ -1605,24 +2615,17 @@ function TeacherWords({ state, update, articleId, go }) {
     const nth = findNthForForm(sentence, form, tok.start + leading);
 
     update(s => {
-      const currentWord = s.words.find(w => w.id === lemma);
-      const hasCurrentOcc = currentWord?.occurrences.some(
-        o => o.articleId === articleId && o.sentenceIndex === si && o.form === form && o.nth === nth
+      const owner = s.words.find(w =>
+        w.occurrences.some(o => o.articleId === articleId && o.sentenceIndex === si && o.form.toLowerCase() === form && o.nth === nth)
       );
-
-      // 点击已选中的单词：取消该词在当前文章的全选
-      if (hasCurrentOcc) {
+      if (owner) {
         const words = s.words.map(w => {
-          if (w.id !== lemma) return w;
-          return {
-            ...w,
-            occurrences: w.occurrences.filter(o => o.articleId !== articleId)
-          };
+          if (w.id !== owner.id) return w;
+          return { ...w, occurrences: w.occurrences.filter(o => !(o.articleId === articleId && o.form.toLowerCase() === form)) };
         }).filter(w => w.occurrences.length > 0);
         return { ...s, words };
       }
 
-      // 未选中：全文选中所有同词形
       const existingSpansBySi = {};
       s.words.forEach(w => {
         w.occurrences.filter(o => o.articleId === articleId).forEach(o => {
@@ -1644,14 +2647,10 @@ function TeacherWords({ state, update, articleId, go }) {
           const start = m.index;
           const end = m.index + m[0].length;
           const nthHere = count++;
-          const already = currentWord?.occurrences.some(
-            o => o.articleId === articleId && o.sentenceIndex === si2 && o.form === form && o.nth === nthHere
-          );
-          if (already) return;
           const overlap = (existingSpansBySi[si2] || []).some(
             sp => sp.wordId !== lemma && start < sp.end && end > sp.start
           );
-          if (overlap) return;
+          if (overlap) continue;
           newOccs.push({
             articleId,
             sentenceIndex: si2,
@@ -1688,70 +2687,86 @@ function TeacherWords({ state, update, articleId, go }) {
     const rawText = sentence.slice(tok.start, tok.end);
     const isPhraseAction = phraseMode || shiftKey;
 
-    if (!isPhraseAction) {
-      const spans = getPickedSpans(sentence, si);
-      const hit = spans.find(sp => tok.start >= sp.start && tok.end <= sp.end);
-      if (hit) {
-        if (hit.form.includes(' ')) {
-          toggleOccurrence(si, hit.start, hit.end, sentence.slice(hit.start, hit.end));
-        } else {
-          toggleWordAll(si, tok);
-        }
+    if (isPhraseAction) {
+      if (!phraseStart || phraseStart.si !== si) {
+        setPhraseStart({ si, wordIdx: tok.wordIdx, start: tok.start, end: tok.end, text: rawText });
         return;
       }
-      toggleWordAll(si, tok);
-      return;
-    }
-
-    if (!phraseStart || phraseStart.si !== si) {
-      setPhraseStart({ si, wordIdx: tok.wordIdx, start: tok.start, end: tok.end, text: rawText });
-      return;
-    }
-
-    if (phraseStart.wordIdx === tok.wordIdx) {
-      toggleOccurrence(si, tok.start, tok.end, rawText);
+      if (phraseStart.wordIdx === tok.wordIdx) {
+        toggleOccurrence(si, tok.start, tok.end, rawText);
+        setPhraseStart(null);
+        return;
+      }
+      const start = Math.min(phraseStart.start, tok.start);
+      const end = Math.max(phraseStart.end, tok.end);
+      const selectedText = sentence.slice(start, end);
       setPhraseStart(null);
+      toggleOccurrence(si, start, end, selectedText);
       return;
     }
 
-    const start = Math.min(phraseStart.start, tok.start);
-    const end = Math.max(phraseStart.end, tok.end);
-    const selectedText = sentence.slice(start, end);
-    setPhraseStart(null);
-    toggleOccurrence(si, start, end, selectedText);
+    const spans = getPickedSpans(sentence, si);
+    const hit = spans.find(sp => tok.start >= sp.start && tok.end <= sp.end);
+    if (hit && hit.form.includes(' ')) {
+      toggleOccurrence(si, hit.start, hit.end, sentence.slice(hit.start, hit.end));
+      return;
+    }
+
+    if (senseMode) {
+      toggleSingleOccurrence(si, tok);
+    } else {
+      toggleWordAll(si, tok);
+    }
   }
-  function updateWord(id, patch) { update(s => ({ ...s, words: s.words.map(w => w.id === id ? { ...w, ...patch } : w) })); }
+
+  function updateWord(id, patch) {
+    update(s => ({ ...s, words: s.words.map(w => w.id === id ? { ...w, ...patch } : w) }));
+  }
 
   async function handleLookup(word) {
     setLookupState({ wordId: word.id, loading: true, enGroups: {}, zhGroups: {}, source: '', error: '', matchedWord: '' });
     const res = await lookupDictionary(word.lemma);
     setLookupState({ wordId: word.id, loading: false, enGroups: res.enGroups || {}, zhGroups: res.zhGroups || {}, source: res.source, error: res.error || '', matchedWord: res.matchedWord || '' });
   }
-  function selectEnglishDef(word, def) { updateWord(word.id, { englishDefinition: def }); }
+
+  function selectEnglishDef(word, def) {
+    updateWord(word.id, { englishDefinition: def });
+  }
+
   function selectChineseDef(word, def) {
-    const clean = cleanZhDefinition(def);
+    const clean = pickShortZh(def);
     const options = [...word.quiz.options];
     options[word.quiz.correctIndex] = clean;
     updateWord(word.id, { quiz: { ...word.quiz, options } });
   }
 
   async function handleAiGenerate(word) {
-    const correct = (word.quiz.options[word.quiz.correctIndex] || '').trim();
-    if (!correct) { alert('请先填写或从词典选择第一关的正确答案，再调用 AI。'); return; }
-    const occ = word.occurrences.find(o => o.articleId === articleId);
-    const sentenceContext = occ ? article.sentences[occ.sentenceIndex] : '';
+    const occs = (word.occurrences || []).filter(o => o.articleId === articleId);
+    const sentenceContext = [...new Set(
+      occs.map(o => article.sentences[o.sentenceIndex]).filter(Boolean)
+    )].join('\n');
+    const articleFullText = (article?.sentences || []).join(' ');
+
     setAiUi({ wordId: word.id, loading: true, error: '', lastSource: '' });
+
     try {
-      const result = await callAIForWord(word, sentenceContext, aiCfg);
-      const combined = [correct, ...result.distractors].sort(() => 0.5 - Math.random());
+      const result = await callAIForWord(word, sentenceContext, articleFullText, aiCfg);
+      const options = shuffleArr([result.correctZh, ...result.distractors]);
+      const correctIndex = options.indexOf(result.correctZh);
+
       updateWord(word.id, {
-        quiz: { options: combined, correctIndex: combined.indexOf(correct) },
+        englishDefinition: result.englishDefinition || word.englishDefinition || '',
+        quiz: { options, correctIndex },
         generated: { sentence: result.sentence, targetForm: result.targetForm }
       });
       setAiUi({ wordId: word.id, loading: false, error: '', lastSource: 'ai' });
     } catch (err) {
+      console.error('AI 生成失败详情:', err);
       const msg = err && err.message ? err.message : String(err);
-      setAiUi({ wordId: word.id, loading: false, error: msg, lastSource: '' });
+      setAiUi({ wordId: word.id, loading: false, error: msg, lastSource: 'offline' });
+
+      const rawCorrect = (word.quiz?.options?.[word.quiz?.correctIndex] || '').trim();
+      const correct = pickShortZh(rawCorrect) || rawCorrect || word.lemma;
       const raw = queryDbWord(word.lemma);
       const offlineSentence = generateNaturalSentence(word, raw);
       const dictDis = generateDictDistractors(word, correct);
@@ -1759,29 +2774,36 @@ function TeacherWords({ state, update, articleId, go }) {
       const fallbackPool = [...new Set([...existingPool, ...FALLBACK_OPTIONS])];
       const distractors = [];
       for (const d of dictDis) { if (distractors.length >= 3) break; if (d !== correct && !distractors.includes(d)) distractors.push(d); }
-      for (const f of fallbackPool.sort(() => 0.5 - Math.random())) { if (distractors.length >= 3) break; if (f !== correct && !distractors.includes(f)) distractors.push(f); }
+      for (const f of shuffleArr(fallbackPool)) { if (distractors.length >= 3) break; if (f !== correct && !distractors.includes(f)) distractors.push(f); }
       while (distractors.length < 3) distractors.push('其他选项' + (distractors.length + 1));
-      const combined = [correct, ...distractors.slice(0, 3)].sort(() => 0.5 - Math.random());
-      updateWord(word.id, { quiz: { options: combined, correctIndex: combined.indexOf(correct) }, generated: offlineSentence });
+
+      const options = shuffleArr([correct, ...distractors.slice(0, 3)]);
+      updateWord(word.id, {
+        quiz: { options, correctIndex: options.indexOf(correct) },
+        generated: offlineSentence
+      });
       setAiUi(prev => ({ ...prev, lastSource: 'offline' }));
     }
   }
+
   function handleOfflineSentence(word) {
     const raw = queryDbWord(word.lemma);
     updateWord(word.id, { generated: generateNaturalSentence(word, raw) });
   }
+
   function handleOfflineOptions(word) {
-    const correct = (word.quiz.options[word.quiz.correctIndex] || '').trim();
+    const rawCorrect = (word.quiz.options[word.quiz.correctIndex] || '').trim();
+    const correct = pickShortZh(rawCorrect) || rawCorrect;
     if (!correct) { alert('请先填写正确答案。'); return; }
     const dictDis = generateDictDistractors(word, correct);
     const existingPool = state.words.map(w => w.quiz.options[w.quiz.correctIndex]).filter(Boolean);
     const fallbackPool = [...new Set([...existingPool, ...FALLBACK_OPTIONS])];
     const distractors = [];
     for (const d of dictDis) { if (distractors.length >= 3) break; if (d !== correct && !distractors.includes(d)) distractors.push(d); }
-    for (const f of fallbackPool.sort(() => 0.5 - Math.random())) { if (distractors.length >= 3) break; if (f !== correct && !distractors.includes(f)) distractors.push(f); }
+    for (const f of shuffleArr(fallbackPool)) { if (distractors.length >= 3) break; if (f !== correct && !distractors.includes(f)) distractors.push(f); }
     while (distractors.length < 3) distractors.push('其他选项' + (distractors.length + 1));
-    const combined = [correct, ...distractors.slice(0, 3)].sort(() => 0.5 - Math.random());
-    updateWord(word.id, { quiz: { options: combined, correctIndex: combined.indexOf(correct) } });
+    const options = shuffleArr([correct, ...distractors.slice(0, 3)]);
+    updateWord(word.id, { quiz: { options, correctIndex: options.indexOf(correct) } });
   }
 
   function renderGroups(groups, onClickItem) {
@@ -1790,19 +2812,31 @@ function TeacherWords({ state, update, articleId, go }) {
     return entries.map(([pos, lines]) => (
       <div className="pos-group" key={pos}>
         <span className="pos-badge">{pos}</span>
-        {lines.map((line, i) => <div key={i} className="dict-item" onClick={() => onClickItem(line)} title="点击填入">{line}</div>)}
+        {lines.map((line, i) => (
+          <div key={i} className="dict-item" onClick={() => onClickItem(line)} title="点击填入">{line}</div>
+        ))}
       </div>
     ));
   }
 
-  const activeAiPreset = AI_PRESETS[aiCfg.provider] || AI_PRESETS.deepseek;
+  const fallbackPreset = AI_PRESETS.zhipu || AI_PRESETS.deepseek || { baseUrl: '', model: '', hint: '' };
+  const activeAiPreset = AI_PRESETS[aiCfg.provider] || fallbackPreset;
 
   return (
     <div>
-            <div className="row" style={{ justifyContent: 'space-between' }}>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
         <h2 style={{ margin: 0 }}>选词：{article.title}</h2>
         <div className="row" style={{ gap: 8 }}>
-          <button className="ghost small" onClick={() => setArticleEditOpen(v => !v)}>
+          <button
+            className="ghost small"
+            onClick={() => {
+              if (!articleEditOpen) {
+                setArticleEditTitle(article.title || '');
+                setArticleEditText((article.sentences || []).join('\n'));
+              }
+              setArticleEditOpen(v => !v);
+            }}
+          >
             {articleEditOpen ? '收起正文编辑' : '编辑文章排版'}
           </button>
           <button className="ghost" onClick={() => go({ name: 'teacher' })}>返回</button>
@@ -1846,6 +2880,216 @@ function TeacherWords({ state, update, articleId, go }) {
         </div>
       )}
 
+      <div className="teacher-words-layout">
+        <div className="teacher-words-left">
+          <div className="card">
+            <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
+              <div className="muted">
+                普通点击：全文选中/取消该单词；义项模式：只选当前这一处，同词形不同义项会拆成独立词条；词组模式：点首词再点末词选短语。
+              </div>
+              <div className="row" style={{ gap: 8 }}>
+                <button
+                  className={phraseMode ? '' : 'ghost small'}
+                  onClick={() => { setPhraseMode(v => !v); setSenseMode(false); setPhraseStart(null); }}
+                >
+                  {phraseMode ? '词组模式：ON' : '词组模式：OFF'}
+                </button>
+                <button
+                  className={senseMode ? '' : 'ghost small'}
+                  onClick={() => { setSenseMode(v => !v); setPhraseMode(false); setPhraseStart(null); }}
+                >
+                  {senseMode ? '义项模式：ON' : '义项模式：OFF'}
+                </button>
+                {phraseStart && (
+                  <button className="ghost small" onClick={() => setPhraseStart(null)}>取消起点</button>
+                )}
+              </div>
+            </div>
+
+            {article.sentences.map((s, si) => {
+              const tokens = splitSentenceTokens(s);
+              const spans = getPickedSpans(s, si);
+              return (
+                <p className="sent" key={si}>
+                  {tokens.map((tok, ti) => {
+                    if (!tok.isWord) return <span key={ti}>{tok.text}</span>;
+                    const isAnchor = phraseStart && phraseStart.si === si && phraseStart.wordIdx === tok.wordIdx;
+                    const picked = spans.some(sp => tok.start >= sp.start && tok.end <= sp.end);
+                    return (
+                      <span
+                        key={ti}
+                        className={'token' + (picked ? ' picked' : '') + (isAnchor ? ' picked' : '')}
+                        style={isAnchor ? { outline: '2px solid #f59e0b' } : undefined}
+                        onClick={e => handleTokenClick(si, tok, e.shiftKey)}
+                      >
+                        {tok.text}
+                      </span>
+                    );
+                  })}
+                </p>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="teacher-words-right">
+          <h2>已选单词（{wordsHere.length}）</h2>
+          {wordsHere.map(w => {
+            const isLookingUpThis = lookupState.wordId === w.id;
+            const isAiThis = aiUi.wordId === w.id;
+            return (
+              <div className="word-item" key={w.id}>
+                <div className="row" style={{ justifyContent: 'space-between' }}>
+                  <div>
+                    <h3 style={{ margin: 0 }}>
+                      {w.lemma}
+                      {w.id !== w.lemma && (
+                        <span className="tag blue">
+                          义项 {w.id.split('__').slice(1).join('__') || ''}
+                        </span>
+                      )}
+                      <span className="tag">{w.occurrences.filter(o => o.articleId === articleId).length} 处</span>
+                    </h3>
+                    <div className="muted" style={{ marginTop: 4 }}>
+                      {[...new Set(w.occurrences.filter(o => o.articleId === articleId).map(o => o.sentenceIndex))].map(si => {
+                        const sent = article.sentences[si] || '';
+                        const short = sent.length > 100 ? sent.slice(0, 100) + '...' : sent;
+                        return <div key={si} style={{ fontSize: 12 }}>句 {si + 1}：{short}</div>;
+                      })}
+                    </div>
+                  </div>
+                  <div className="row" style={{ gap: 6 }}>
+                    <button className="danger small" onClick={() => removeWord(w.id)}>移除词条</button>
+                    <button
+                      className="ghost small"
+                      onClick={() => setEditingId(editingId === w.id ? null : w.id)}
+                    >
+                      {editingId === w.id ? '收起' : '编辑'}
+                    </button>
+                  </div>
+                </div>
+
+                {editingId === w.id && (
+                  <div style={{ marginTop: 12 }}>
+                    <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                      <h3 style={{ margin: 0 }}>英文定义</h3>
+                      <button
+                        className="magic small"
+                        onClick={() => handleLookup(w)}
+                        disabled={isLookingUpThis && lookupState.loading}
+                      >
+                        {isLookingUpThis && lookupState.loading ? '⏳ 查询中...' : '📖 查词典'}
+                      </button>
+                    </div>
+                    <input
+                      type="text"
+                      value={w.englishDefinition || ''}
+                      onChange={e => updateWord(w.id, { englishDefinition: e.target.value })}
+                      style={{ marginBottom: 8, marginTop: 6 }}
+                    />
+
+                    {isLookingUpThis && !lookupState.loading && (
+                      <div className="dict-panel">
+                        {lookupState.source === 'builtin' && (
+                          <div className="help-text" style={{ padding: '8px 12px', margin: 0, color: '#fcd34d' }}>
+                            ⚠️ 尚未加载本地 dict.db，以下为内置微型词典结果。
+                          </div>
+                        )}
+                        {lookupState.source === 'empty' && (
+                          <div className="help-text" style={{ padding: '8px 12px', margin: 0 }}>
+                            dict.db 中未收录该单词。
+                          </div>
+                        )}
+                        {lookupState.source === 'error' && (
+                          <div className="help-text" style={{ padding: '8px 12px', margin: 0, color: '#ff8b96' }}>
+                            查询报错：{lookupState.error}
+                          </div>
+                        )}
+                        <div className="dict-columns">
+                          <div className="dict-section">
+                            <div className="dict-section-title">英文释义（点击填入）</div>
+                            {renderGroups(lookupState.enGroups, line => selectEnglishDef(w, line))}
+                          </div>
+                          <div className="dict-section">
+                            <div className="dict-section-title">中文释义（点击填入正确项）</div>
+                            {renderGroups(lookupState.zhGroups, line => selectChineseDef(w, line))}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: 20 }}>
+                      <h3>第一关：四选一</h3>
+                      <div className="row" style={{ gap: 6 }}>
+                        <button
+                          className="magic small"
+                          onClick={() => handleAiGenerate(w)}
+                          disabled={isAiThis && aiUi.loading}
+                        >
+                          {isAiThis && aiUi.loading ? '⏳ AI 生成中...' : '🤖 AI 生成选项+造句'}
+                        </button>
+                        <button className="ghost small" onClick={() => handleOfflineOptions(w)}>离线生成干扰项</button>
+                      </div>
+                    </div>
+                    <div className="help-text">
+                      AI 按钮会生成英文定义、中文正确项、3 个干扰项和第三关造句；失败时自动回退离线生成。
+                    </div>
+
+                    <div className="grid2">
+                      {w.quiz.options.map((opt, i) => (
+                        <div key={i} className="row" style={{ gap: 6 }}>
+                          <input
+                            type="radio"
+                            name={'correct-' + w.id}
+                            checked={w.quiz.correctIndex === i}
+                            onChange={() => updateWord(w.id, { quiz: { ...w.quiz, correctIndex: i } })}
+                          />
+                          <input
+                            type="text"
+                            value={opt}
+                            placeholder={i === w.quiz.correctIndex ? '正确答案' : '干扰项'}
+                            onChange={e => {
+                              const options = [...w.quiz.options];
+                              options[i] = e.target.value;
+                              updateWord(w.id, { quiz: { ...w.quiz, options } });
+                            }}
+                          />
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: 16 }}>
+                      <h3>第三关：生成句</h3>
+                      <div className="row" style={{ gap: 6 }}>
+                        <button className="ghost small" onClick={() => handleOfflineSentence(w)}>离线生成场景句</button>
+                      </div>
+                    </div>
+                    <input
+                      type="text"
+                      value={w.generated.sentence}
+                      onChange={e => updateWord(w.id, { generated: { ...w.generated, sentence: e.target.value } })}
+                      style={{ marginBottom: 8 }}
+                    />
+                    <input
+                      type="text"
+                      value={w.generated.targetForm}
+                      onChange={e => updateWord(w.id, { generated: { ...w.generated, targetForm: e.target.value } })}
+                    />
+
+                    {isAiThis && aiUi.error && (
+                      <div className="ai-error">
+                        AI 调用失败：{aiUi.error}
+                        {aiUi.lastSource === 'offline' && <div>已自动回退离线生成结果。</div>}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       <div className="card">
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <div>
@@ -1871,157 +3115,62 @@ function TeacherWords({ state, update, articleId, go }) {
         <div className="grid2" style={{ marginTop: 10 }}>
           <div>
             <div className="help-text">服务商</div>
-            <select value={aiCfg.provider} onChange={e => updateAiCfg({ provider: e.target.value })}>
-              <option value="deepseek">DeepSeek（可直连）</option>
-              <option value="doubao">豆包 / 火山方舟（需代理）</option>
+            <select
+              value={aiCfg.provider}
+              onChange={e => {
+                const provider = e.target.value;
+                const preset = AI_PRESETS[provider] || fallbackPreset;
+                updateAiCfg({ provider, baseUrl: preset.baseUrl, model: preset.model });
+              }}
+            >
+              <option value="zhipu">智谱 GLM（推荐，有免费额度）</option>
+              <option value="deepseek">DeepSeek</option>
+              <option value="gemini">Gemini（OpenAI 兼容）</option>
+              <option value="doubao">豆包 / 火山方舟</option>
               <option value="custom">自定义（OpenAI 兼容）</option>
             </select>
           </div>
           <div>
             <div className="help-text">模型名 / Endpoint ID</div>
-            <input type="text" value={aiCfg.model} placeholder={activeAiPreset.model} onChange={e => updateAiCfg({ model: e.target.value })} />
+            <input
+              type="text"
+              value={aiCfg.model}
+              placeholder={activeAiPreset.model}
+              onChange={e => updateAiCfg({ model: e.target.value })}
+            />
           </div>
           <div>
-            <div className="help-text">API Key（只存本机 localStorage）</div>
-            <input type="password" value={aiCfg.apiKey} placeholder="粘贴你的 API Key" onChange={e => updateAiCfg({ apiKey: e.target.value })} />
+            <div className="help-text">API Key（保存在云端 ai_config，仅教师可读）</div>
+            <input
+              type="password"
+              value={aiCfg.apiKey}
+              placeholder="粘贴你的 API Key"
+              onChange={e => updateAiCfg({ apiKey: e.target.value })}
+            />
           </div>
           <div>
             <div className="help-text">Base URL（留空用默认）</div>
-            <input type="text" value={aiCfg.baseUrl} placeholder={activeAiPreset.baseUrl} onChange={e => updateAiCfg({ baseUrl: e.target.value })} />
+            <input
+              type="text"
+              value={aiCfg.baseUrl}
+              placeholder={activeAiPreset.baseUrl}
+              onChange={e => updateAiCfg({ baseUrl: e.target.value })}
+            />
           </div>
           <div style={{ gridColumn: '1 / -1' }}>
-            <div className="help-text">代理地址（豆包必填；DeepSeek 一般留空）</div>
-            <input type="text" value={aiCfg.proxyUrl} placeholder="例如 http://localhost:8787/proxy" onChange={e => updateAiCfg({ proxyUrl: e.target.value })} />
+            <div className="help-text">代理地址（一般留空；当前走 Supabase Edge Function ai-proxy）</div>
+            <input
+              type="text"
+              value={aiCfg.proxyUrl}
+              placeholder="例如 http://localhost:8787/proxy"
+              onChange={e => updateAiCfg({ proxyUrl: e.target.value })}
+            />
           </div>
         </div>
       </div>
-
-      <div className="card">
-        <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
-          <div className="muted">
-  普通点击单词会全文选中/取消该单词；开启词组模式后，依次点击短语首词和末词即可选词组（如 log out），也支持按住 Shift 点击。
-</div>
-          <div className="row" style={{ gap: 8 }}>
-            <button
-              className={phraseMode ? '' : 'ghost small'}
-              onClick={() => { setPhraseMode(v => !v); setPhraseStart(null); }}
-            >
-              {phraseMode ? '词组模式：ON' : '词组模式：OFF'}
-            </button>
-            {phraseStart && (
-              <button className="ghost small" onClick={() => setPhraseStart(null)}>取消起点</button>
-            )}
-          </div>
-        </div>
-        {article.sentences.map((s, si) => {
-          const tokens = splitSentenceTokens(s);
-          const spans = getPickedSpans(s, si);
-          return (
-            <p className="sent" key={si}>
-              {tokens.map((tok, ti) => {
-                if (!tok.isWord) return <span key={ti}>{tok.text}</span>;
-                const isAnchor = phraseStart && phraseStart.si === si && phraseStart.wordIdx === tok.wordIdx;
-                const picked = spans.some(sp => tok.start >= sp.start && tok.end <= sp.end);
-                return (
-                  <span
-                    key={ti}
-                    className={'token' + (picked ? ' picked' : '') + (isAnchor ? ' picked' : '')}
-                    style={isAnchor ? { outline: '2px solid #f59e0b' } : undefined}
-                    onClick={e => handleTokenClick(si, tok, e.shiftKey)}
-                    title={phraseMode ? '词组模式：点首词再点末词，或按 Shift 临时划选' : '点击选词 / 取消'}
-                  >
-                    {tok.text}
-                  </span>
-                );
-              })}
-            </p>
-          );
-        })}
-      </div>
-
-      <h2>已选单词（{wordsHere.length}）</h2>
-      {wordsHere.map(w => {
-        const isLookingUpThis = lookupState.wordId === w.id;
-        const isAiThis = aiUi.wordId === w.id;
-        return (
-          <div className="word-item" key={w.id}>
-            <div className="row" style={{ justifyContent: 'space-between' }}>
-              <h3 style={{ margin: 0 }}>{w.lemma}<span className="tag">{w.occurrences.filter(o => o.articleId === articleId).length} 处</span></h3>
-              <button className="ghost small" onClick={() => setEditingId(editingId === w.id ? null : w.id)}>{editingId === w.id ? '收起' : '编辑'}</button>
-            </div>
-
-            {editingId === w.id && (
-              <div style={{ marginTop: 12 }}>
-                <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                  <h3 style={{ margin: 0 }}>英文定义</h3>
-                  <button className="magic small" onClick={() => handleLookup(w)} disabled={isLookingUpThis && lookupState.loading}>
-                    {isLookingUpThis && lookupState.loading ? '⏳ 查询中...' : '📖 查词典'}
-                  </button>
-                </div>
-                <input type="text" value={w.englishDefinition || ''} onChange={e => updateWord(w.id, { englishDefinition: e.target.value })} style={{ marginBottom: 8, marginTop: 6 }} />
-
-                {isLookingUpThis && !lookupState.loading && (
-                  <div className="dict-panel">
-                    {lookupState.source === 'builtin' && <div className="help-text" style={{ padding: '8px 12px', margin: 0, color: '#fcd34d' }}>⚠️ 尚未加载本地 dict.db，以下为内置微型词典结果。</div>}
-                   {lookupState.source === 'empty' && <div className="help-text" style={{ padding: '8px 12px', margin: 0 }}>dict.db 中未收录该单词。</div>}
-                    {lookupState.source === 'error' && <div className="help-text" style={{ padding: '8px 12px', margin: 0, color: '#ff8b96' }}>查询报错：{lookupState.error}</div>}
-                    <div className="dict-columns">
-                      <div className="dict-section">
-                        <div className="dict-section-title">英文释义（点击填入）</div>
-                        {renderGroups(lookupState.enGroups, line => selectEnglishDef(w, line))}
-                      </div>
-                      <div className="dict-section">
-                        <div className="dict-section-title">中文释义（点击填入正确项）</div>
-                        {renderGroups(lookupState.zhGroups, line => selectChineseDef(w, line))}
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: 20 }}>
-                  <h3>第一关：四选一</h3>
-                  <div className="row" style={{ gap: 6 }}>
-                    <button className="magic small" onClick={() => handleAiGenerate(w)} disabled={isAiThis && aiUi.loading}>
-                      {isAiThis && aiUi.loading ? '⏳ AI 生成中...' : '🤖 AI 生成选项+造句'}
-                    </button>
-                    <button className="ghost small" onClick={() => handleOfflineOptions(w)}>离线生成干扰项</button>
-                  </div>
-                </div>
-                <div className="help-text">AI 按钮会同时生成 3 个近义干扰项和第三关造句；失败时自动回退离线生成。离线按钮只生成干扰项。</div>
-
-                <div className="grid2">
-                  {w.quiz.options.map((opt, i) => (
-                    <div key={i} className="row" style={{ gap: 6 }}>
-                      <input type="radio" name={'correct-' + w.id} checked={w.quiz.correctIndex === i} onChange={() => updateWord(w.id, { quiz: { ...w.quiz, correctIndex: i } })} />
-                      <input type="text" value={opt} placeholder={i === w.quiz.correctIndex ? '正确答案' : '干扰项'} onChange={e => { const options = [...w.quiz.options]; options[i] = e.target.value; updateWord(w.id, { quiz: { ...w.quiz, options } }); }} />
-                    </div>
-                  ))}
-                </div>
-
-                <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: 16 }}>
-                  <h3>第三关：生成句</h3>
-                  <div className="row" style={{ gap: 6 }}>
-                    <button className="ghost small" onClick={() => handleOfflineSentence(w)}>离线生成场景句</button>
-                  </div>
-                </div>
-                <input type="text" value={w.generated.sentence} onChange={e => updateWord(w.id, { generated: { ...w.generated, sentence: e.target.value } })} style={{ marginBottom: 8 }} />
-                <input type="text" value={w.generated.targetForm} onChange={e => updateWord(w.id, { generated: { ...w.generated, targetForm: e.target.value } })} />
-
-                {isAiThis && aiUi.error && (
-                  <div className="ai-error">
-                    AI 调用失败：{aiUi.error}
-                    {aiUi.lastSource === 'offline' && <div>已自动回退离线生成结果。</div>}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        );
-      })}
     </div>
   );
 }
-
 /* ---------------- 第一关 ---------------- */
 function Stage1({ state, update, articleId, go }) {
   const article = state.articles.find(a => a.id === articleId);
@@ -2031,11 +3180,16 @@ function Stage1({ state, update, articleId, go }) {
   const [chosen, setChosen] = useState(null);
   const [submitted, setSubmitted] = useState(false);
   const panelRef = useRef(null);
+  const [imgIdx, setImgIdx] = useState(0);
+  const [lightboxIdx, setLightboxIdx] = useState(null);
+  const touchStartXRef = useRef(null);
 
   useEffect(() => { setChosen(null); setSubmitted(false); }, [active?.wordId, active?.sentenceIndex]);
   useEffect(() => { if (active && panelRef.current) panelRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, [active]);
 
   if (!article) return <div>文章不存在</div>;
+  const images = (article.images || []).slice(0, 2);
+  const currentImgIdx = images.length ? Math.min(imgIdx, images.length - 1) : 0;
   const passedCount = words.filter(w => challenges[w.id]?.status === 'passed').length;
   const abandonedCount = words.filter(w => challenges[w.id]?.status === 'abandoned').length;
 
@@ -2076,11 +3230,11 @@ function Stage1({ state, update, articleId, go }) {
     }));
     setActive(null);
   }
-    async function finish() {
-    if (passedCount === 0) { alert('请至少完成一个单词的挑战，再进入下一关。'); return; }
+  async function finish() {
+    if (passedCount === 0) { alert('请至少完成一个单词的挑战，再进入第二关。'); return; }
     const pending = words.filter(w => !challenges[w.id]);
     if (pending.length > 0) {
-      if (!(await cyberConfirm(`还有 ${pending.length} 个单词未挑战，将视为放弃。确定进入下一关吗？`))) return;
+      if (!(await cyberConfirm(`还有 ${pending.length} 个单词未挑战，将视为放弃。确定进入第二关吗？`))) return;
       const patch = {};
       pending.forEach(w => { patch[w.id] = { status: 'abandoned' }; });
       update(s => ({
@@ -2088,6 +3242,24 @@ function Stage1({ state, update, articleId, go }) {
         challenges: {
           ...s.challenges,
           [articleId]: { ...(s.challenges?.[articleId] || {}), ...patch }
+        },
+        marks: {
+          ...(s.marks || {}),
+          [articleId]: {
+            ...(typeof s.marks?.[articleId] === 'object' ? s.marks[articleId] : { marked: false, stage2_passed: [], stage3_passed: [] }),
+            stage: 'stage2'
+          }
+        }
+      }));
+    } else {
+      update(s => ({
+        ...s,
+        marks: {
+          ...(s.marks || {}),
+          [articleId]: {
+            ...(typeof s.marks?.[articleId] === 'object' ? s.marks[articleId] : { marked: false, stage2_passed: [], stage3_passed: [] }),
+            stage: 'stage2'
+          }
         }
       }));
     }
@@ -2125,15 +3297,97 @@ function Stage1({ state, update, articleId, go }) {
     <div>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <h2 style={{ margin: 0 }}>第一关 · 点击高光词挑战</h2>
-        <button className="ghost" onClick={() => { setActive(null); go({ name: 'home' }); }}>退出</button>
+        <button className="ghost" onClick={() => { setActive(null); go({ name: 'home' }); }}>退出并保存</button>
       </div>
       <div className="row" style={{ marginBottom: 8 }}>
         <span className="tag green">已通过 {passedCount}</span>
         <span className="tag gray">已放弃 {abandonedCount}</span>
         <span className="tag">共 {words.length}</span>
       </div>
-      <ProgressBar value={words.length ? passedCount / words.length : 0} />
-      <div className="card">{article.sentences.map((s, si) => <p className="sent" key={si}>{renderSentence(si)}</p>)}</div>
+      <div className="card stage1-article-card">
+        {images.length > 0 && (
+          <div className="stage1-media-float">
+            <div className="stage1-media-label">// VISUAL</div>
+            <div
+              className="stage1-media-frame"
+              onClick={() => setLightboxIdx(currentImgIdx)}
+              onTouchStart={e => { touchStartXRef.current = e.touches[0].clientX; }}
+              onTouchEnd={e => {
+                if (touchStartXRef.current == null) return;
+                const dx = e.changedTouches[0].clientX - touchStartXRef.current;
+                touchStartXRef.current = null;
+                if (Math.abs(dx) > 40) {
+                  if (dx < 0) setImgIdx((currentImgIdx + 1) % images.length);
+                  else setImgIdx((currentImgIdx - 1 + images.length) % images.length);
+                }
+              }}
+              title="点击放大"
+            >
+              <img src={images[currentImgIdx]} alt={`文章配图 ${currentImgIdx + 1}`} />
+              {images.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    className="stage1-media-nav prev"
+                    onClick={e => {
+                      e.stopPropagation();
+                      setImgIdx((currentImgIdx - 1 + images.length) % images.length);
+                    }}
+                  >‹</button>
+                  <button
+                    type="button"
+                    className="stage1-media-nav next"
+                    onClick={e => {
+                      e.stopPropagation();
+                      setImgIdx((currentImgIdx + 1) % images.length);
+                    }}
+                  >›</button>
+                </>
+              )}
+            </div>
+            <div className="stage1-media-bar">
+              <span>点击放大{images.length > 1 ? ' · 左右切换' : ''}</span>
+              {images.length > 1 && (
+                <div className="stage1-media-dots">
+                  {images.map((_, i) => (
+                    <span
+                      key={i}
+                      className={'stage1-media-dot' + (currentImgIdx === i ? ' active' : '')}
+                      onClick={() => setImgIdx(i)}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {article.sentences.map((s, si) => (
+          <p className="sent" key={si}>{renderSentence(si)}</p>
+        ))}
+      </div>
+
+      {lightboxIdx != null && images[lightboxIdx] && (
+        <div className="cyber-lightbox" onClick={() => setLightboxIdx(null)}>
+          <div className="cyber-lightbox-box" onClick={e => e.stopPropagation()}>
+            <button className="ghost small cyber-lightbox-close" onClick={() => setLightboxIdx(null)}>关闭</button>
+            <img src={images[lightboxIdx]} alt={`放大的文章配图 ${lightboxIdx + 1}`} />
+            {images.length > 1 && (
+              <div className="row" style={{ justifyContent: 'space-between' }}>
+                <button
+                  className="ghost small"
+                  onClick={() => setLightboxIdx((lightboxIdx - 1 + images.length) % images.length)}
+                >上一张</button>
+                <span className="muted">{lightboxIdx + 1} / {images.length}</span>
+                <button
+                  className="ghost small"
+                  onClick={() => setLightboxIdx((lightboxIdx + 1) % images.length)}
+                >下一张</button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
       {active && activeWord && activeOcc && (
         <div className="card" ref={panelRef} style={{ border: isPassedView ? '2px solid #10b981' : '2px solid #00f0ff' }}>
           <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -2160,7 +3414,7 @@ function Stage1({ state, update, articleId, go }) {
 }
 
 /* ---------------- 第二关 ---------------- */
-function Stage2({ state, articleId, go }) {
+function Stage2({ state, update, articleId, go }) {
   const article = state.articles.find(a => a.id === articleId);
   const words = passedWordsOf(state, articleId);
   const [answers, setAnswers] = useState({});
@@ -2170,6 +3424,12 @@ function Stage2({ state, articleId, go }) {
   const queue = useRef({ canceled: false, timer: null, step: null, next: null });
   const inputsRef = useRef({});
 
+  const savedPassedIds = useMemo(() => {
+    const m = state.marks?.[articleId];
+    return Array.isArray(m?.stage2_passed) ? m.stage2_passed : [];
+  }, [state.marks, articleId]);
+  const savedSet = useMemo(() => new Set(savedPassedIds), [savedPassedIds]);
+
   const sentenceBlanks = useMemo(() => {
     if (!article) return [];
     return article.sentences.map((s, si) => {
@@ -2178,7 +3438,13 @@ function Stage2({ state, articleId, go }) {
         const full = findOccurrence(s, o.form, o.nth); if (!full) return;
         const parts = o.parts || [o.form]; let offset = 0;
         parts.forEach((p, pi) => {
-          blanks.push({ key: `${w.id}@${si}@occ${occCounter}@p${pi}`, form: p, start: full.start + offset, end: full.start + offset + p.length });
+          blanks.push({
+            key: `${w.id}@${si}@occ${occCounter}@p${pi}`,
+            wordId: w.id,
+            form: p,
+            start: full.start + offset,
+            end: full.start + offset + p.length
+          });
           offset += p.length + 1;
         });
         occCounter++;
@@ -2187,6 +3453,30 @@ function Stage2({ state, articleId, go }) {
       return blanks;
     });
   }, [article, words, articleId]);
+
+  const sentenceBlankOrder = useMemo(
+    () => sentenceBlanks.map(arr => arr.map(b => b.key)),
+    [sentenceBlanks]
+  );
+
+  useEffect(() => {
+    if (!savedSet.size) return;
+    setAnswers(prev => {
+      const next = { ...prev };
+      let changed = false;
+      sentenceBlanks.forEach(arr => arr.forEach(b => {
+        if (savedSet.has(b.wordId) && b.form) {
+          const want = b.form.split('').map(c => c.toLowerCase());
+          const cur = next[b.key];
+          if (!cur || cur.join('') !== want.join('')) {
+            next[b.key] = want;
+            changed = true;
+          }
+        }
+      }));
+      return changed ? next : prev;
+    });
+  }, [sentenceBlanks, savedSet]);
 
   function cancelAll() {
     queue.current.canceled = true;
@@ -2223,36 +3513,201 @@ function Stage2({ state, articleId, go }) {
   }
   function playOne(i) { cancelAll(); setPlaying(i); speak(article.sentences[i], () => setPlaying(-1)); }
 
-  function handleLetterChange(blank, index, value) {
-    const ch = value.replace(/[^a-zA-Z]/g, '').slice(-1).toLowerCase();
-    const arr = Array.from(answers[blank.key] || []); while (arr.length < blank.form.length) arr.push('');
-    arr[index] = ch; setAnswers(a => ({ ...a, [blank.key]: arr })); setSubmitted(false);
-    if (ch && inputsRef.current[blank.key] && inputsRef.current[blank.key][index + 1]) inputsRef.current[blank.key][index + 1].focus();
+  function focusNextInput(si, bKey, index, blank) {
+    if (index + 1 < blank.form.length && inputsRef.current[bKey]?.[index + 1]) {
+      inputsRef.current[bKey][index + 1].focus();
+      return;
+    }
+    const order = sentenceBlankOrder[si] || [];
+    const pos = order.indexOf(bKey);
+    if (pos >= 0 && pos + 1 < order.length) {
+      const nextKey = order[pos + 1];
+      inputsRef.current[nextKey]?.[0]?.focus();
+    }
   }
-  function handleKeyDown(blank, index, e) {
+
+  function focusPrevInput(si, bKey, index) {
+    if (index > 0 && inputsRef.current[bKey]?.[index - 1]) {
+      inputsRef.current[bKey][index - 1].focus();
+      return;
+    }
+    const order = sentenceBlankOrder[si] || [];
+    const pos = order.indexOf(bKey);
+    if (pos > 0) {
+      const prevKey = order[pos - 1];
+      const prevBlank = (sentenceBlanks[si] || []).find(b => b.key === prevKey);
+      const prevLen = prevBlank?.form.length || 1;
+      inputsRef.current[prevKey]?.[prevLen - 1]?.focus();
+    }
+  }
+
+  function handleLetterChange(blank, index, value, nativeEvent, si) {
+    if (nativeEvent?.isComposing) return;
+    const ch = String(value || '').replace(/[^a-zA-Z]/g, '').slice(-1).toLowerCase();
+    if (!ch) return;
+    const arr = Array.from(answers[blank.key] || []);
+    while (arr.length < blank.form.length) arr.push('');
+    arr[index] = ch;
+    setAnswers(a => ({ ...a, [blank.key]: arr }));
+    setSubmitted(false);
+    focusNextInput(si, blank.key, index, blank);
+  }
+
+  function handleKeyDown(blank, index, e, si) {
+    if (e.nativeEvent?.isComposing) return;
     const arr = answers[blank.key] || [];
-    if (e.key === 'Backspace' && !arr[index] && index > 0 && inputsRef.current[blank.key] && inputsRef.current[blank.key][index - 1]) inputsRef.current[blank.key][index - 1].focus();
+
+    if (e.key === ' ' || e.key === 'Spacebar') {
+      e.preventDefault();
+      return;
+    }
+
+    if (e.key === 'Backspace') {
+      if (arr[index]) {
+        const nextArr = Array.from(arr);
+        nextArr[index] = '';
+        setAnswers(a => ({ ...a, [blank.key]: nextArr }));
+        setSubmitted(false);
+        e.preventDefault();
+      } else {
+        focusPrevInput(si, blank.key, index);
+        e.preventDefault();
+      }
+      return;
+    }
+
+    if (e.key === 'ArrowLeft') {
+      focusPrevInput(si, blank.key, index);
+      e.preventDefault();
+      return;
+    }
+    if (e.key === 'ArrowRight') {
+      focusNextInput(si, blank.key, index, blank);
+      e.preventDefault();
+      return;
+    }
+
+    if (/^[a-zA-Z]$/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      e.preventDefault();
+      const ch = e.key.toLowerCase();
+      const nextArr = Array.from(arr);
+      while (nextArr.length < blank.form.length) nextArr.push('');
+      nextArr[index] = ch;
+      setAnswers(a => ({ ...a, [blank.key]: nextArr }));
+      setSubmitted(false);
+      focusNextInput(si, blank.key, index, blank);
+    }
   }
+
+  function handleCompositionEnd(blank, index, e, si) {
+    const ch = String(e.data || '').replace(/[^a-zA-Z]/g, '').slice(-1).toLowerCase();
+    if (!ch) return;
+    const arr = Array.from(answers[blank.key] || []);
+    while (arr.length < blank.form.length) arr.push('');
+    arr[index] = ch;
+    setAnswers(a => ({ ...a, [blank.key]: arr }));
+    setSubmitted(false);
+    focusNextInput(si, blank.key, index, blank);
+  }
+
+  function isWordBlankCorrect(wordId, ansMap) {
+    const blanks = sentenceBlanks.flat().filter(b => b.wordId === wordId);
+    if (!blanks.length) return false;
+    return blanks.every(b => {
+      const arr = ansMap[b.key] || [];
+      if (arr.length < b.form.length) return false;
+      for (let i = 0; i < b.form.length; i++) {
+        if ((arr[i] || '').toLowerCase() !== b.form[i].toLowerCase()) return false;
+      }
+      return true;
+    });
+  }
+
+  function savePassedWord(wordId) {
+    update(s => {
+      const cur = typeof s.marks?.[articleId] === 'object'
+        ? s.marks[articleId]
+        : { marked: false, stage: 'stage2', stage2_passed: [], stage3_passed: [] };
+      const list = Array.isArray(cur.stage2_passed) ? cur.stage2_passed : [];
+      if (list.includes(wordId)) return s;
+      return {
+        ...s,
+        marks: {
+          ...(s.marks || {}),
+          [articleId]: {
+            ...cur,
+            stage: cur.stage === 'stage1' ? 'stage2' : cur.stage,
+            stage2_passed: [...list, wordId]
+          }
+        }
+      };
+    });
+  }
+
+  useEffect(() => {
+    const wordIds = [...new Set(sentenceBlanks.flat().map(b => b.wordId))];
+    wordIds.forEach(wid => {
+      if (savedSet.has(wid)) return;
+      if (isWordBlankCorrect(wid, answers)) savePassedWord(wid);
+    });
+  }, [answers, sentenceBlanks, savedSet]);
+
   function letterStatus(blank, index) {
+    if (savedSet.has(blank.wordId)) return 'ok';
     if (!submitted) return '';
     const typed = ((answers[blank.key] || [])[index] || '').toLowerCase();
     return typed === blank.form[index].toLowerCase() ? 'ok' : 'err';
   }
+
   function allFilled() {
     return sentenceBlanks.flat().every(b => {
+      if (savedSet.has(b.wordId)) return true;
       const arr = answers[b.key] || [];
       for (let i = 0; i < b.form.length; i++) if (!arr[i]) return false;
       return true;
     });
   }
+
   function allCorrect() {
     return sentenceBlanks.flat().every(b => {
+      if (savedSet.has(b.wordId)) return true;
       const arr = answers[b.key] || [];
-      for (let i = 0; i < b.form.length; i++) if ((arr[i] || '').toLowerCase() !== b.form[i].toLowerCase()) return false;
+      for (let i = 0; i < b.form.length; i++) {
+        if ((arr[i] || '').toLowerCase() !== b.form[i].toLowerCase()) return false;
+      }
       return true;
     });
   }
-  function submit() { if (!allFilled()) { alert('还有空没有填完。'); return; } setSubmitted(true); }
+
+  function submit() {
+    if (!allFilled()) { alert('还有空没有填完。'); return; }
+    const wordIds = [...new Set(sentenceBlanks.flat().map(b => b.wordId))];
+    wordIds.forEach(wid => {
+      if (isWordBlankCorrect(wid, answers)) savePassedWord(wid);
+    });
+    setSubmitted(true);
+  }
+
+  function goStage3() {
+    update(s => {
+      const cur = typeof s.marks?.[articleId] === 'object'
+        ? s.marks[articleId]
+        : { marked: false, stage: 'stage2', stage2_passed: [], stage3_passed: [] };
+      return {
+        ...s,
+        marks: {
+          ...(s.marks || {}),
+          [articleId]: {
+            ...cur,
+            stage: 'stage3',
+            stage3_passed: Array.isArray(cur.stage3_passed) ? cur.stage3_passed : []
+          }
+        }
+      };
+    });
+    cancelAll();
+    go({ name: 'stage3', articleId });
+  }
 
   if (!article) return <div>文章不存在</div>;
   if (words.length === 0) return <div><h2>第二关</h2><div className="card">没有通过第一关的单词。</div><button className="ghost" onClick={() => go({ name: 'home' })}>返回</button></div>;
@@ -2266,6 +3721,7 @@ function Stage2({ state, articleId, go }) {
       if (b.start < last) return;
       if (b.start > last) parts.push(<span key={'t' + bi}>{sentence.slice(last, b.start)}</span>);
       const arr = answers[b.key] || []; const boxes = [];
+      const isSavedWord = savedSet.has(b.wordId);
       for (let i = 0; i < b.form.length; i++) {
         boxes.push(
           <input
@@ -2278,9 +3734,14 @@ function Stage2({ state, articleId, go }) {
             }}
             className={'letter-input ' + letterStatus(b, i)}
             type="text"
+            inputMode="text"
+            lang="en"
+            maxLength={1}
+            readOnly={isSavedWord}
             value={arr[i] || ''}
-            onChange={e => handleLetterChange(b, i, e.target.value)}
-            onKeyDown={e => handleKeyDown(b, i, e)}
+            onChange={e => handleLetterChange(b, i, e.target.value, e.nativeEvent, si)}
+            onKeyDown={e => handleKeyDown(b, i, e, si)}
+            onCompositionEnd={e => handleCompositionEnd(b, i, e, si)}
             autoComplete="off"
             autoCapitalize="off"
             spellCheck={false}
@@ -2294,11 +3755,17 @@ function Stage2({ state, articleId, go }) {
     return <span>{parts}</span>;
   }
 
+  const savedWordCount = words.filter(w => savedSet.has(w.id)).length;
+
   return (
     <div>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <h2 style={{ margin: 0 }}>第二关 · 听力拼写</h2>
-        <button className="ghost" onClick={() => { cancelAll(); go({ name: 'home' }); }}>退出</button>
+        <button className="ghost" onClick={() => { cancelAll(); go({ name: 'home' }); }}>退出并保存</button>
+      </div>
+      <div className="row" style={{ marginBottom: 8 }}>
+        <span className="tag green">已拼对 {savedWordCount} / {words.length}</span>
+        <span className="tag">全部拼对后进入第三关</span>
       </div>
       <div className="card">
         <div className="row">
@@ -2324,7 +3791,7 @@ function Stage2({ state, articleId, go }) {
       <div className="row">
         <button onClick={submit} disabled={!allFilled()}>提交判分</button>
         {submitted && !allCorrect() && <span style={{ color: '#ff8b96' }}>有字母不正确，请修改后再次提交。</span>}
-        {submitted && allCorrect() && <button className="ok" onClick={() => { cancelAll(); go({ name: 'stage3', articleId }); }}>全部正确，进入第三关</button>}
+        {allCorrect() && <button className="ok" onClick={goStage3}>全部正确，进入第三关</button>}
       </div>
     </div>
   );
@@ -2332,15 +3799,21 @@ function Stage2({ state, articleId, go }) {
 
 /* ---------------- 第三关（含 15 秒录音进度条） ---------------- */
 function Stage3({ state, update, articleId, go }) {
+  useEffect(() => { localStorage.setItem('wq_resume_stage_' + articleId, 'stage3'); }, [articleId]);
   const article = state.articles.find(a => a.id === articleId);
   const words = passedWordsOf(state, articleId);
+  const stage3Saved = useMemo(() => {
+    const m = state.marks?.[articleId];
+    return Array.isArray(m?.stage3_passed) ? m.stage3_passed : [];
+  }, [state.marks, articleId]);
+
   const [cards, setCards] = useState(() => {
     const init = {};
     words.forEach(w => {
       init[w.id] = {
         fail: 0, textUnlocked: false, transcript: '', result: null,
         played: false, spokenSincePlay: false, typing: '', typingResult: null,
-        passed: !!state.progress[w.id]?.passed
+        passed: stage3Saved.includes(w.id)
       };
     });
     return init;
@@ -2374,7 +3847,7 @@ function Stage3({ state, update, articleId, go }) {
     patch(w.id, { played: true, spokenSincePlay: false });
   }
 
-  function speakWord(w) {
+    function speakWord(w) {
     setError('');
     setListeningId(w.id);
     stopListenTimer();
@@ -2393,59 +3866,53 @@ function Stage3({ state, update, articleId, go }) {
       stopListenTimer();
       setListeningId(null);
       const wErr = wer(w.generated.sentence, text);
-      const ok = wErr <= 0.3 && containsTarget(text, w.generated.targetForm);
+      const ok = wErr <= 0.38 && containsTargetFuzzy(text, w.generated.targetForm);
       patch(w.id, { transcript: text, spokenSincePlay: true, result: { ok, wer: wErr } });
       if (ok) {
-        patch(w.id, { passed: true, result: { ok, wer: wErr } });
-        update(s => {
-          const existing = s.progress[w.id];
-          return {
-            ...s,
-            progress: {
-              ...s.progress,
-              [w.id]: {
-                passed: true,
-                source: 'speech',
-                passCount: (existing?.passCount || 0) + 1,
-                firstPassed: existing?.firstPassed || Date.now()
-              }
-            }
-          };
-        });
+        markStage3Passed(w, 'speech');
       } else {
         const newFail = cards[w.id].fail + 1;
-        patch(w.id, { fail: newFail, textUnlocked: newFail >= 5 || cards[w.id].textUnlocked });
+        patch(w.id, { fail: newFail, textUnlocked: newFail >= 3 || cards[w.id].textUnlocked });
       }
     }, (msg) => {
       stopListenTimer();
       setListeningId(null);
       setError(msg);
+      if (/service-not-allowed|not-allowed|network|不支持|不可达|拒绝/.test(msg)) {
+        patch(w.id, { textUnlocked: true });
+      }
     }, total * 1000);
   }
-
+  function markStage3Passed(w, source) {
+    patch(w.id, { passed: true });
+    update(s => {
+      const existingP = s.progress[w.id];
+      const progress = {
+        ...s.progress,
+        [w.id]: existingP?.passed
+          ? existingP
+          : { passed: true, source, passCount: 1, firstPassed: Date.now() }
+      };
+      const curM = typeof s.marks?.[articleId] === 'object'
+        ? s.marks[articleId]
+        : { marked: false, stage: 'stage3', stage2_passed: [], stage3_passed: [] };
+      const list = Array.isArray(curM.stage3_passed) ? curM.stage3_passed : [];
+      const stage3_passed = list.includes(w.id) ? list : [...list, w.id];
+      return {
+        ...s,
+        progress,
+        marks: { ...(s.marks || {}), [articleId]: { ...curM, stage: 'stage3', stage3_passed } }
+      };
+    });
+  }
   function submitTyping(w) {
     const text = cards[w.id].typing;
     if (!text.trim()) return;
     const wErr = wer(w.generated.sentence, text);
-    const ok = (1 - wErr) >= 0.8 && containsTarget(text, w.generated.targetForm);
+    const ok = (1 - wErr) >= 0.75 && containsTargetFuzzy(text, w.generated.targetForm);
     patch(w.id, { typingResult: { ok, wer: wErr } });
     if (ok) {
-      patch(w.id, { passed: true });
-      update(s => {
-        const existing = s.progress[w.id];
-        return {
-          ...s,
-          progress: {
-            ...s.progress,
-            [w.id]: {
-              passed: true,
-              source: 'text',
-              passCount: (existing?.passCount || 0) + 1,
-              firstPassed: existing?.firstPassed || Date.now()
-            }
-          }
-        };
-      });
+      markStage3Passed(w, 'text');
     }
   }
 
@@ -2459,7 +3926,7 @@ function Stage3({ state, update, articleId, go }) {
       </div>
       <div className="card" style={{ borderLeftColor: '#f59e0b' }}>
         <div className="row" style={{ justifyContent: 'space-between' }}>
-          <div className="muted">语音识别报 no-speech 时先测试麦克风；点“语音复述”后立刻朗读，最长 15 秒。</div>
+          <div className="muted">可慢慢说，最长 15 秒；语速快识别不准时可直接点“切换打字听写”。</div>
           <button className="ghost small" onClick={testMicrophone}>测试麦克风</button>
         </div>
       </div>
@@ -2577,16 +4044,18 @@ function Notebook({ state, go }) {
 
 /* ---------------- 云端读写辅助 ---------------- */
 async function fetchCloudState(userId) {
-  const [artsRes, wordsRes, progRes, chalRes] = await Promise.all([
+  const [artsRes, wordsRes, progRes, chalRes, marksRes] = await Promise.all([
     supabase.from('articles').select('*').order('created_at', { ascending: true }),
     supabase.from('words').select('*').order('created_at', { ascending: true }),
     supabase.from('progress').select('*').eq('user_id', userId),
-    supabase.from('challenges').select('*').eq('user_id', userId)
+    supabase.from('challenges').select('*').eq('user_id', userId),
+    supabase.from('article_marks').select('*').eq('user_id', userId)
   ]);
   if (artsRes.error) throw artsRes.error;
   if (wordsRes.error) throw wordsRes.error;
   if (progRes.error) throw progRes.error;
   if (chalRes.error) throw chalRes.error;
+  if (marksRes.error) throw marksRes.error;
 
   const progress = {};
   (progRes.data || []).forEach(p => {
@@ -2604,12 +4073,25 @@ async function fetchCloudState(userId) {
     challenges[c.article_id][c.word_id] = { status: c.status };
   });
 
+  const marks = {};
+  (marksRes.data || []).forEach(m => {
+    marks[m.article_id] = {
+      marked: !!m.marked,
+      stage: m.stage || 'stage1',
+      stage2_passed: Array.isArray(m.stage2_passed) ? m.stage2_passed : [],
+      stage3_passed: Array.isArray(m.stage3_passed) ? m.stage3_passed : []
+    };
+  });
+
   return {
-        articles: (artsRes.data || []).map(a => ({
+    articles: (artsRes.data || []).map(a => ({
       id: a.id,
       title: a.title,
       sentences: a.sentences || [],
-      is_published: a.is_published === true
+      is_published: a.is_published === true,
+      tags: Array.isArray(a.tags) ? a.tags : [],
+      images: Array.isArray(a.images) ? a.images : [],
+      created_at: a.created_at || null
     })),
     words: (wordsRes.data || []).map(w => ({
       id: w.id,
@@ -2620,30 +4102,34 @@ async function fetchCloudState(userId) {
       generated: w.generated || { sentence: '', targetForm: w.lemma }
     })),
     progress,
-    challenges
+    challenges,
+    marks
   };
 }
 
 async function syncStateDiff(prev, next, userId, isTeacher) {
-  // 1. articles (teacher)
   if (isTeacher) {
     const prevMap = new Map((prev.articles || []).map(a => [a.id, a]));
     const nextMap = new Map((next.articles || []).map(a => [a.id, a]));
     for (const a of next.articles || []) {
       const old = prevMap.get(a.id);
       if (!old || JSON.stringify(old) !== JSON.stringify(a)) {
-                await supabase.from('articles').upsert({
+        const payload = {
           id: a.id,
           title: a.title,
           sentences: a.sentences,
-          is_published: !!a.is_published
-        });      }
+          is_published: !!a.is_published,
+          tags: Array.isArray(a.tags) ? a.tags : [],
+          images: Array.isArray(a.images) ? a.images.slice(0, 2) : []
+        };
+        if (a.created_at) payload.created_at = a.created_at;
+        await supabase.from('articles').upsert(payload);
+      }
     }
     for (const id of prevMap.keys()) {
       if (!nextMap.has(id)) await supabase.from('articles').delete().eq('id', id);
     }
 
-    // 2. words (teacher)
     const prevWMap = new Map((prev.words || []).map(w => [w.id, w]));
     const nextWMap = new Map((next.words || []).map(w => [w.id, w]));
     for (const w of next.words || []) {
@@ -2664,7 +4150,6 @@ async function syncStateDiff(prev, next, userId, isTeacher) {
     }
   }
 
-  // 3. progress (user)
   const prevP = prev.progress || {};
   const nextP = next.progress || {};
   for (const [wordId, p] of Object.entries(nextP)) {
@@ -2682,7 +4167,6 @@ async function syncStateDiff(prev, next, userId, isTeacher) {
     }
   }
 
-  // 4. challenges (user)
   const prevC = prev.challenges || {};
   const nextC = next.challenges || {};
   const allArticleIds = new Set([...Object.keys(prevC), ...Object.keys(nextC)]);
@@ -2711,8 +4195,50 @@ async function syncStateDiff(prev, next, userId, isTeacher) {
       }
     }
   }
-}
 
+  const prevM = prev.marks || {};
+  const nextM = next.marks || {};
+  const allMarkAids = new Set([...Object.keys(prevM), ...Object.keys(nextM)]);
+
+  const normalizeMark = (val) => {
+    if (typeof val === 'boolean') return { marked: val, stage: 'stage1', stage2_passed: [], stage3_passed: [] };
+    if (!val) return null;
+    return {
+      marked: !!val.marked,
+      stage: val.stage || 'stage1',
+      stage2_passed: Array.isArray(val.stage2_passed) ? val.stage2_passed : [],
+      stage3_passed: Array.isArray(val.stage3_passed) ? val.stage3_passed : []
+    };
+  };
+
+  for (const aid of allMarkAids) {
+    const pObj = normalizeMark(prevM[aid]);
+    const nObj = normalizeMark(nextM[aid]);
+    const isEmptyMark = !nObj || (
+      !nObj.marked &&
+      nObj.stage === 'stage1' &&
+      nObj.stage2_passed.length === 0 &&
+      nObj.stage3_passed.length === 0
+    );
+    if (isEmptyMark) {
+      if (pObj) {
+        await supabase.from('article_marks').delete().eq('user_id', userId).eq('article_id', aid);
+      }
+      continue;
+    }
+    if (!pObj || JSON.stringify(pObj) !== JSON.stringify(nObj)) {
+      await supabase.from('article_marks').upsert({
+        user_id: userId,
+        article_id: aid,
+        marked: nObj.marked,
+        stage: nObj.stage,
+        stage2_passed: nObj.stage2_passed,
+        stage3_passed: nObj.stage3_passed,
+        updated_at: new Date().toISOString()
+      });
+    }
+  }
+}
 /* ---------------- App ---------------- */
 function App() {
   const [session, setSession] = useState(null);
@@ -2759,22 +4285,33 @@ function App() {
       setCloudBusy(false);
     }
   }
-
+  
   useEffect(() => {
+    let alive = true;
     (async () => {
-      const { data } = await supabase.auth.getSession();
-      if (data?.session) {
-        setSession(data.session);
-        await loadProfileAndState(data.session);
+      try {
+        const { data } = await supabase.auth.getSession();
+        if (data?.session && alive) {
+          setSession(data.session);
+          await loadProfileAndState(data.session);
+        }
+      } catch (err) {
+        console.error('初始化失败', err);
+      } finally {
+        if (alive) setAuthReady(true);
       }
-      setAuthReady(true);
     })();
+
     const { data: sub } = supabase.auth.onAuthStateChange((_event, sess) => {
       if (!sess) { setSession(null); setProfile(null); setState(null); }
     });
-    return () => sub?.subscription?.unsubscribe();
-  }, []);
 
+    return () => {
+      alive = false;
+      sub?.subscription?.unsubscribe();
+    };
+  }, []);
+  
   async function handleAuth(sess) {
     setSession(sess);
     await loadProfileAndState(sess);
@@ -2882,7 +4419,7 @@ function App() {
   } else if (page.name === 'stage1') {
     content = <Stage1 state={state} update={update} articleId={page.articleId} go={go} />;
   } else if (page.name === 'stage2') {
-    content = <Stage2 state={state} articleId={page.articleId} go={go} />;
+    content = <Stage2 state={state} update={update} articleId={page.articleId} go={go} />;
   } else if (page.name === 'stage3') {
     content = <Stage3 state={state} update={update} articleId={page.articleId} go={go} />;
   } else if (page.name === 'notebook') {
@@ -2909,3 +4446,4 @@ ReactDOM.createRoot(document.getElementById('root')).render(<App />);
 </script>
 </body>
 </html>
+
